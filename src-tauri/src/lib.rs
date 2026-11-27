@@ -1,6 +1,7 @@
 mod board_update;
 mod capture;
 mod clipboard_image;
+mod cliprec;
 mod desktop;
 mod docsearch;
 mod html_vendor;
@@ -960,6 +961,8 @@ pub fn run() {
             std::thread::spawn(move || remove_legacy_context_menus(&handle));
             // 문서 검색: 켜지고 잠시 뒤 바뀐 파일만 대조한다(문서 검색을 연 적 있는 PC만).
             docsearch::schedule_startup_check(app.handle());
+            // 클립보드 기록(1.5.4): 저장한 기록을 읽고, 클립보드가 바뀔 때마다 받아 적는다.
+            cliprec::start(app.handle());
 
             setup_desktop(app)
         })
@@ -1003,7 +1006,16 @@ pub fn run() {
             docsearch::docsearch_file_icons,
             docsearch::docsearch_search,
             docsearch::docsearch_open_file,
-            docsearch::docsearch_reveal_file
+            docsearch::docsearch_reveal_file,
+            cliprec::cliprec_list,
+            cliprec::cliprec_text,
+            cliprec::cliprec_copy,
+            cliprec::cliprec_copy_text,
+            cliprec::cliprec_copy_merged,
+            cliprec::cliprec_image,
+            cliprec::cliprec_save_png,
+            cliprec::cliprec_pin,
+            cliprec::cliprec_delete
         ])
         .run(tauri::generate_context!())
         .expect("Tauri 애플리케이션 실행 실패");

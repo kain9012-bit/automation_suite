@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  ClipboardList,
   Clock3,
   FileSearch,
   Home,
@@ -115,6 +116,13 @@ export function Sidebar({
             collapsed={collapsed}
             active={isActive(activeView, { kind: "docsearch" })}
             onClick={() => onNavigate({ kind: "docsearch" })}
+          />
+          <NavigationButton
+            icon={ClipboardList}
+            label="클립보드 기록"
+            collapsed={collapsed}
+            active={isActive(activeView, { kind: "cliphist" })}
+            onClick={() => onNavigate({ kind: "cliphist" })}
           />
           <NavigationButton
             icon={Monitor}

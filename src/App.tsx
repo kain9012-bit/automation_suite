@@ -22,6 +22,7 @@ import { ExcelMergePanel } from "./components/ExcelMergePanel";
 import { DocumentPrivacyMaskerPanel } from "./components/DocumentPrivacyMaskerPanel";
 import { DocSearchView } from "./components/DocSearchView";
 import { PcInfoView } from "./components/PcInfoView";
+import { ClipHistoryView } from "./components/ClipHistoryView";
 import { QuickLauncher } from "./components/QuickLauncher";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
@@ -48,6 +49,7 @@ function titleFor(view: View) {
   if (view.kind === "settings") return "설정";
   if (view.kind === "docsearch") return "문서 검색";
   if (view.kind === "pcinfo") return "PC 정보";
+  if (view.kind === "cliphist") return "클립보드 기록";
   if (view.kind === "category") return view.category;
   return view.tool.name;
 }
@@ -256,6 +258,9 @@ export default function App() {
     }
     if (view.kind === "pcinfo") {
       return <PcInfoView />;
+    }
+    if (view.kind === "cliphist") {
+      return <ClipHistoryView />;
     }
     if (view.kind === "settings") {
       return <SettingsPanel onRefresh={registry.refresh} hotkeyError={hotkeyError} onStartTutorial={startTutorial} />;
