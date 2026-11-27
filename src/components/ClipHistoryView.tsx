@@ -503,86 +503,6 @@ export function ClipHistoryView() {
                     {current.kind === "files" && ` · 파일 ${current.item.files.length}개`}
                   </div>
 
-                  {table && size && (
-                    <div className="clip-table-wrap">
-                      <table className="clip-table">
-                        <thead>
-                          <tr>
-                            {Array.from({ length: size.cols }, (_, ci) => (
-                              <th key={ci} className={columns.has(ci) ? "col-on" : ""}>
-                                <label>
-                                  <Checkbox
-                                    on={columns.has(ci)}
-                                    label={`${ci + 1}번째 열 고르기`}
-                                    onClick={() =>
-                                      setColumns((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(ci)) next.delete(ci);
-                                        else next.add(ci);
-                                        return next;
-                                      })
-                                    }
-                                  />
-                                  {table[0]?.[ci] || `${ci + 1}열`}
-                                </label>
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {table.slice(1, TABLE_PREVIEW_ROWS + 1).map((row, ri) => (
-                            <tr key={ri}>
-                              {Array.from({ length: size.cols }, (_, ci) => (
-                                <td key={ci} className={columns.has(ci) ? "col-on" : ""}>
-                                  {row[ci] ?? ""}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {table.length - 1 > TABLE_PREVIEW_ROWS && (
-                        <p className="clip-more">앞의 {TABLE_PREVIEW_ROWS}줄만 보여 줍니다. 복사는 모든 줄을 합니다.</p>
-                      )}
-                    </div>
-                  )}
-
-                  {(current.kind === "text" || current.kind === "html") && (
-                    <pre className="clip-text">{textOf(current) || "(글 없음)"}</pre>
-                  )}
-
-                  {current.kind === "image" && (
-                    <div className="clip-picture">
-                      {detailPicture ? <img src={detailPicture.url} alt="" /> : <LoaderCircle className="spin" size={18} />}
-                    </div>
-                  )}
-
-                  {current.kind === "files" && (
-                    <ul className="clip-files">
-                      {current.item.fileEntries.map((f) => (
-                        <li key={f.path} className={f.exists ? "" : "missing"}>
-                          <FileIcon size={14} />
-                          <span>
-                            <b>
-                              {f.path.split("\\").pop() || f.path}
-                              {!f.exists && <em> · 파일 없음</em>}
-                            </b>
-                            <small>{f.path}</small>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  <div className="clip-formats">
-                    <b>복사할 때 들어온 형식 {current.item.formats.length}가지</b>
-                    <span>{current.item.formats.join(" · ")}</span>
-                    <small>
-                      [복사]하면 이 형식을 모두 원래 그대로 다시 넣습니다 · 이 항목 {formatBytes(current.item.bytes)}
-                      {current.kind === "files" && " · 잘라내기한 파일도 '복사'로 넣습니다"}
-                    </small>
-                  </div>
-
                   <div className="acts">
                     <button className="primary-button" disabled={busy} onClick={() => void copyItem(current)}>
                       <Copy size={14} />
@@ -628,6 +548,88 @@ export function ClipHistoryView() {
                       <Trash2 size={14} />
                       지우기
                     </button>
+                  </div>
+
+                  <div className="clip-detail-body">
+                    {table && size && (
+                      <div className="clip-table-wrap">
+                        <table className="clip-table">
+                          <thead>
+                            <tr>
+                              {Array.from({ length: size.cols }, (_, ci) => (
+                                <th key={ci} className={columns.has(ci) ? "col-on" : ""}>
+                                  <label>
+                                    <Checkbox
+                                      on={columns.has(ci)}
+                                      label={`${ci + 1}번째 열 고르기`}
+                                      onClick={() =>
+                                        setColumns((prev) => {
+                                          const next = new Set(prev);
+                                          if (next.has(ci)) next.delete(ci);
+                                          else next.add(ci);
+                                          return next;
+                                        })
+                                      }
+                                    />
+                                    {table[0]?.[ci] || `${ci + 1}열`}
+                                  </label>
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {table.slice(1, TABLE_PREVIEW_ROWS + 1).map((row, ri) => (
+                              <tr key={ri}>
+                                {Array.from({ length: size.cols }, (_, ci) => (
+                                  <td key={ci} className={columns.has(ci) ? "col-on" : ""}>
+                                    {row[ci] ?? ""}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {table.length - 1 > TABLE_PREVIEW_ROWS && (
+                          <p className="clip-more">앞의 {TABLE_PREVIEW_ROWS}줄만 보여 줍니다. 복사는 모든 줄을 합니다.</p>
+                        )}
+                      </div>
+                    )}
+
+                    {(current.kind === "text" || current.kind === "html") && (
+                      <pre className="clip-text">{textOf(current) || "(글 없음)"}</pre>
+                    )}
+
+                    {current.kind === "image" && (
+                      <div className="clip-picture">
+                        {detailPicture ? <img src={detailPicture.url} alt="" /> : <LoaderCircle className="spin" size={18} />}
+                      </div>
+                    )}
+
+                    {current.kind === "files" && (
+                      <ul className="clip-files">
+                        {current.item.fileEntries.map((f) => (
+                          <li key={f.path} className={f.exists ? "" : "missing"}>
+                            <FileIcon size={14} />
+                            <span>
+                              <b>
+                                {f.path.split("\\").pop() || f.path}
+                                {!f.exists && <em> · 파일 없음</em>}
+                              </b>
+                              <small>{f.path}</small>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <div className="clip-formats">
+                      <b>복사할 때 들어온 형식 {current.item.formats.length}가지</b>
+                      <span>{current.item.formats.join(" · ")}</span>
+                      <small>
+                        [복사]하면 이 형식을 모두 원래 그대로 다시 넣습니다 · 이 항목 {formatBytes(current.item.bytes)}
+                        {current.kind === "files" && " · 잘라내기한 파일도 '복사'로 넣습니다"}
+                      </small>
+                    </div>
                   </div>
                 </section>
               )}

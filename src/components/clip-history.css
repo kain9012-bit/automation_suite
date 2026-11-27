@@ -418,11 +418,14 @@
   max-height: 420px;
 }
 
+/* 복사·고정·지우기는 카드 위쪽(1.5.5). 내용 길이에 따라 자리가 바뀌지 않게 한다. */
 .clip-detail .acts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .clip-empty {
@@ -569,4 +572,80 @@
 .clip-files li small {
   overflow-wrap: anywhere;
   font-size: 10.5px;
+}
+
+/* 1.5.5: 화면 전체가 아니라 기록 목록만 굴러가게. 위쪽(제목·상태·찾기·분류)과 오른쪽 자세히 보기는 그 자리에 둔다.
+   자세히 보기가 화면보다 길면(긴 글·큰 표) 그 안에서만 굴러간다. */
+.clip-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 18px;
+}
+
+.clip-view > * {
+  flex: none;
+}
+
+.clip-view > .clip-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.clip-main > .clip-list {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 자세히 보기는 제목·단추를 위에 두고, 내용이 길면 내용 칸만 굴러간다. */
+.clip-main > .clip-detail {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+}
+
+.clip-detail > * {
+  flex: none;
+}
+
+.clip-detail > .clip-detail-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 내용 칸이 굴러가므로 긴 글·큰 표는 따로 높이를 자르지 않는다(스크롤 막대가 둘 생기지 않게). 넓은 표만 옆으로 굴린다. */
+.clip-detail-body .clip-text {
+  max-height: none;
+  overflow: visible;
+}
+
+.clip-detail-body .clip-table-wrap {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* 창이 좁아 목록과 자세히 보기가 위아래로 놓이면 예전처럼 화면 전체가 굴러간다. */
+@media (max-width: 900px) {
+  .clip-view {
+    height: auto;
+  }
+
+  .clip-main > .clip-list,
+  .clip-main > .clip-detail,
+  .clip-detail > .clip-detail-body {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .clip-detail-body .clip-text,
+  .clip-detail-body .clip-table-wrap {
+    max-height: 420px;
+    overflow: auto;
+  }
 }
