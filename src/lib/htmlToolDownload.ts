@@ -19,6 +19,11 @@
  * 화면 캡처(1.5.3): 화면 캡처 도구에만 `window.__jbeduCaptureScreen({ mode, delay })`(찍은 PNG Blob, 그만두면 null)와
  * `window.__jbeduPinImage(pngBlob)`(화면에 고정)을 더한다(Rust `capture_screen`·`pin_capture_image`).
  * 다른 도구에는 넣지 않는다(화면을 찍을 수 없다).
+ *
+ * 끌어다 놓기(1.5.5): 앱 창이 파일 놓기를 먼저 받아(파이썬 도구가 파일 경로를 받는 데 쓴다) iframe 안의 도구에는
+ * 놓은 파일이 가지 않는다. 그래서 앱이 받은 끌기·놓기를 도구에 넘기고(HtmlToolView), 이 스크립트가 놓은 자리의
+ * 요소에 dragenter·dragover·dragleave·drop 을 일으킨다. drop 의 dataTransfer.files 에는 앱이 읽은 파일이 들어 있어
+ * 도구의 원래 끌어다 놓기 코드가 그대로 돈다(투명 배경·화면 캡처·문서 용량 줄이기).
  */
 
 export const DOWNLOAD_MESSAGE = "jbedu-tool-download";
@@ -28,6 +33,8 @@ export const CAPTURE_MESSAGE = "jbedu-tool-capture";
 export const CAPTURE_RESULT = "jbedu-tool-capture-result";
 export const PIN_MESSAGE = "jbedu-tool-pin";
 export const PIN_RESULT = "jbedu-tool-pin-result";
+export const FILE_DRAG_MESSAGE = "jbedu-tool-file-drag";
+export const FILE_DROP_MESSAGE = "jbedu-tool-file-drop";
 /** 화면 캡처를 쓸 수 있는 도구 */
 export const CAPTURE_TOOL_ID = "screen_capture";
 
@@ -97,6 +104,48 @@ const BRIDGE = `(function () {
       });
     });
   };
+  var dragTarget = null;
+  function at(x, y) {
+    return document.elementFromPoint(x, y) || document.documentElement;
+  }
+  function fire(type, target, x, y, transfer) {
+    var event;
+    try {
+      event = new DragEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, dataTransfer: transfer || new DataTransfer() });
+    } catch (e) {
+      return;
+    }
+    target.dispatchEvent(event);
+  }
+  window.addEventListener("message", function (event) {
+    var data = event.data;
+    if (event.source !== window.parent || !data) return;
+    if (data.type === "${FILE_DRAG_MESSAGE}") {
+      if (data.phase !== "over") {
+        var last = dragTarget;
+        dragTarget = null;
+        if (last) fire("dragleave", last, 0, 0);
+        if (last && last !== document.documentElement) fire("dragleave", document.documentElement, 0, 0);
+        return;
+      }
+      var target = at(data.x, data.y);
+      if (target !== dragTarget) {
+        if (dragTarget) fire("dragleave", dragTarget, data.x, data.y);
+        dragTarget = target;
+        fire("dragenter", target, data.x, data.y);
+      }
+      fire("dragover", target, data.x, data.y);
+      return;
+    }
+    if (data.type === "${FILE_DROP_MESSAGE}") {
+      var transfer = new DataTransfer();
+      (data.files || []).forEach(function (file) {
+        transfer.items.add(new File([file.bytes], file.name, { type: file.type || "" }));
+      });
+      dragTarget = null;
+      fire("drop", at(data.x, data.y), data.x, data.y, transfer);
+    }
+  });
   window.addEventListener("message", function (event) {
     var data = event.data;
     if (event.source !== window.parent || !data || data.type !== "${COPY_IMAGE_RESULT}" || !copies[data.id]) return;
@@ -185,4 +234,44 @@ export function readPinMessage(data: unknown): { id: number; bytes: ArrayBuffer 
   const message = data as { type?: unknown; id?: unknown; bytes?: unknown };
   if (message.type !== PIN_MESSAGE || typeof message.id !== "number" || !(message.bytes instanceof ArrayBuffer)) return null;
   return { id: message.id, bytes: message.bytes };
+}
+
+const MIME: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  pdf: "application/pdf",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xls: "application/vnd.ms-excel",
+  doc: "application/msword",
+  ppt: "application/vnd.ms-powerpoint",
+  hwp: "application/x-hwp",
+  hwpx: "application/hwp+zip",
+  csv: "text/csv",
+  txt: "text/plain",
+  json: "application/json",
+  zip: "application/zip",
+};
+
+/** 끌어다 놓은 파일의 종류(브라우저가 File.type 에 넣는 값). 모르는 확장자는 application/octet-stream. */
+export function mimeForName(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return (dot >= 0 && MIME[name.slice(dot + 1).toLowerCase()]) || "application/octet-stream";
+}
+
+/** 앱 창 기준 위치(물리 화소)를 도구 iframe 안 위치(CSS 화소)로. iframe 밖이면 null. */
+export function framePoint(
+  position: { x: number; y: number },
+  frame: { left: number; top: number; width: number; height: number },
+  ratio: number,
+): { x: number; y: number } | null {
+  const x = position.x / (ratio || 1) - frame.left;
+  const y = position.y / (ratio || 1) - frame.top;
+  return x >= 0 && y >= 0 && x < frame.width && y < frame.height ? { x, y } : null;
 }

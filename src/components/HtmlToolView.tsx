@@ -1,12 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ExternalLink, FolderOpen, LoaderCircle, RotateCw, X } from "lucide-react";
-import { captureScreen, copyToolImage, openFilePath, openToolInBrowser, pinCaptureImage, readToolHtml, revealPath, saveToolDownload } from "../lib/bridge";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import {
+  captureScreen,
+  copyToolImage,
+  openFilePath,
+  openToolInBrowser,
+  pathKinds,
+  pinCaptureImage,
+  readDroppedFile,
+  readToolHtml,
+  revealPath,
+  saveToolDownload,
+} from "../lib/bridge";
 import {
   CAPTURE_RESULT,
   CAPTURE_TOOL_ID,
   COPY_IMAGE_RESULT,
+  FILE_DRAG_MESSAGE,
+  FILE_DROP_MESSAGE,
   PIN_RESULT,
+  framePoint,
   injectDownloadBridge,
+  mimeForName,
   readCaptureMessage,
   readCopyImageMessage,
   readDownloadMessage,
@@ -89,6 +105,72 @@ export function HtmlToolView({ tool }: { tool: ToolManifest }) {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [allowCapture]);
+
+  // 끌어다 놓기(1.5.5): 앱 창이 받은 파일 끌기·놓기를 도구에 넘긴다. 도구 안 스크립트가 놓은 자리의 요소에
+  // 끌기·놓기 이벤트를 일으켜 도구의 원래 끌어다 놓기 코드가 돈다(src/lib/htmlToolDownload.ts).
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    const post = (message: unknown, transfer: Transferable[] = []) =>
+      frameRef.current?.contentWindow?.postMessage(message, "*", transfer);
+    const leave = () => post({ type: FILE_DRAG_MESSAGE, phase: "leave" });
+    const pointOf = (position: { x: number; y: number }) => {
+      const frame = frameRef.current;
+      return frame ? framePoint(position, frame.getBoundingClientRect(), window.devicePixelRatio) : null;
+    };
+    const drop = async (paths: string[], at: { x: number; y: number }) => {
+      try {
+        const kinds = await pathKinds(paths);
+        const files = paths.filter((_, index) => kinds[index] === "file");
+        if (!files.length) {
+          leave();
+          setNotice("폴더는 넣을 수 없습니다. 파일을 끌어다 놓으세요.");
+          return;
+        }
+        const items = await Promise.all(
+          files.map(async (path) => {
+            const name = path.split(/[\\/]/).pop() ?? path;
+            return { name, type: mimeForName(name), bytes: await readDroppedFile(path) };
+          }),
+        );
+        if (cancelled) return;
+        setNotice("");
+        post({ type: FILE_DROP_MESSAGE, x: at.x, y: at.y, files: items }, items.map((item) => item.bytes));
+      } catch (reason) {
+        leave();
+        setNotice(`끌어다 놓은 파일을 넣지 못했습니다: ${reason instanceof Error ? reason.message : String(reason)}`);
+      }
+    };
+    try {
+      void getCurrentWebview()
+        .onDragDropEvent((event) => {
+          if (cancelled) return;
+          const payload = event.payload;
+          if (payload.type === "leave") {
+            leave();
+            return;
+          }
+          const at = pointOf(payload.position);
+          if (!at) {
+            leave();
+            return;
+          }
+          if (payload.type === "drop") void drop(payload.paths, at);
+          else post({ type: FILE_DRAG_MESSAGE, phase: "over", x: at.x, y: at.y });
+        })
+        .then((stop) => {
+          if (cancelled) stop();
+          else unlisten = stop;
+        })
+        .catch(() => undefined);
+    } catch {
+      // 설치된 앱이 아닌 곳(개발용 브라우저)에서는 끌어다 놓기를 넘기지 않는다.
+    }
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     setSaved("");

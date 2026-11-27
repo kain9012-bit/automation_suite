@@ -15,7 +15,15 @@ import {
 } from "../../src/lib/toolRunStore.ts";
 import { readFileSync, readdirSync } from "node:fs";
 import { TAB_STYLES, TOOL_ICONS, toolIcon, toolTone } from "../../src/lib/toolIcons.ts";
-import { DOWNLOAD_MESSAGE, injectDownloadBridge, readDownloadMessage } from "../../src/lib/htmlToolDownload.ts";
+import {
+  DOWNLOAD_MESSAGE,
+  FILE_DRAG_MESSAGE,
+  FILE_DROP_MESSAGE,
+  framePoint,
+  injectDownloadBridge,
+  mimeForName,
+  readDownloadMessage,
+} from "../../src/lib/htmlToolDownload.ts";
 import { toolGuideSteps } from "../../src/lib/toolGuides.ts";
 
 let passed = 0;
@@ -159,6 +167,26 @@ test("내려받기 메시지만 받아들임", () => {
   assert.equal(readDownloadMessage({ type: "other", bytes }), null);
   assert.equal(readDownloadMessage({ type: DOWNLOAD_MESSAGE, bytes: "x" }), null);
   assert.equal(readDownloadMessage(null), null);
+});
+test("끌어다 놓기(1.5.5): 모든 HTML 도구에 끌기·놓기를 받는 스크립트가 들어감", () => {
+  const out = injectDownloadBridge("<head></head>");
+  assert.ok(out.includes(`"${FILE_DRAG_MESSAGE}"`) && out.includes(`"${FILE_DROP_MESSAGE}"`));
+  assert.ok(out.includes('fire("drop"'));
+});
+test("끌어다 놓은 파일 종류: 확장자로(대소문자 무관), 모르면 octet-stream", () => {
+  assert.equal(mimeForName("직인.PNG"), "image/png");
+  assert.equal(mimeForName("a.jpeg"), "image/jpeg");
+  assert.equal(mimeForName("보고서.hwpx"), "application/hwp+zip");
+  assert.equal(mimeForName("x.xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.equal(mimeForName("README"), "application/octet-stream");
+  assert.equal(mimeForName("a.exe"), "application/octet-stream");
+});
+test("끌어다 놓은 위치: 물리 화소 → iframe 안 CSS 화소, 밖이면 null", () => {
+  const frame = { left: 240, top: 60, width: 1000, height: 700 };
+  assert.deepEqual(framePoint({ x: 600, y: 240 }, frame, 1.5), { x: 160, y: 100 });
+  assert.equal(framePoint({ x: 300, y: 240 }, frame, 1.5), null);
+  assert.equal(framePoint({ x: 2000, y: 2000 }, frame, 1), null);
+  assert.deepEqual(framePoint({ x: 240, y: 60 }, frame, 0), { x: 0, y: 0 });
 });
 
 console.log(`\n${passed}개 통과`);

@@ -22,6 +22,19 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.5.5",
+    added: [],
+    changed: [
+      {
+        tool: "투명 배경, 화면 캡처, 문서 용량 줄이기",
+        items: [
+          "앱 안에서 파일을 끌어다 놓아도 열리지 않던 문제 해결(새 창으로 열었을 때만 되었음)",
+          "문서 용량 줄이기 안내를 ‘여기를 눌러 고르거나 파일을 끌어다 놓으세요’로 바꿈",
+        ],
+      },
+    ],
+  },
+  {
     version: "1.5.4",
     added: [
       {

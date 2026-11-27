@@ -100,7 +100,7 @@ td.num,th.num{text-align:right;white-space:nowrap;}
       <h2 class="section-title">1. 파일 고르기</h2>
       <p class="notice">🔒 파일은 인터넷으로 보내지 않고 이 PC 안에서만 처리합니다.</p>
       <div class="drop" id="drop" data-tour="pick">
-        <strong>여기를 눌러 파일을 고르세요</strong>
+        <strong>여기를 눌러 고르거나 파일을 끌어다 놓으세요</strong>
         <span>.hwpx .xlsx .docx .pptx .pdf · 여러 개를 함께 고를 수 있습니다</span>
         <input id="pick" type="file" multiple accept=".hwpx,.xlsx,.docx,.pptx,.pdf,.hwp,.xls,.doc,.ppt" hidden>
       </div>
@@ -1767,7 +1767,6 @@ async function handleFiles(list) {
 const drop = $("#drop"), pick = $("#pick");
 drop.addEventListener("click", () => pick.click());
 pick.addEventListener("change", () => { handleFiles([...pick.files]); pick.value = ""; });
-// 끌어다 놓기는 '새 창'(브라우저)에서만 됩니다. JB업무ON 앱 안에서는 앱이 파일 놓기를 먼저 받습니다.
 ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", e => handleFiles([...e.dataTransfer.files]));
@@ -1782,7 +1781,7 @@ window.shrinkFile = shrinkFile;   // (테스트용)
   'use strict';
   var STEPS = [
     ["intro", "하는 일", "한글·엑셀·워드·파워포인트·PDF 안의 사진만 줄여 첨부 용량에 맞춤\n글·표·서식은 그대로"],
-    ["pick", "파일 고르기", "누르고 파일을 고르면 바로 줄이기 시작\n옛 형식(.hwp .xls .doc .ppt)은 처리 불가"],
+    ["pick", "파일 고르기", "누르고 파일을 고르거나 끌어다 놓으면 바로 줄이기 시작\n옛 형식(.hwp .xls .doc .ppt)은 처리 불가"],
     ["target", "목표 용량", "첨부 제한 용량(MB) 입력\n파일을 고르기 전에 정해 두기"],
     ["results", "결과", "파일마다 줄이기 전·후 용량 표시\n줄인 파일 내려받기 버튼 생성"]
   ];

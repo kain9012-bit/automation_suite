@@ -612,6 +612,26 @@ fn path_kinds(paths: Vec<String>) -> Vec<&'static str> {
         .collect()
 }
 
+/// HTML 도구에 끌어다 놓은 파일의 내용(1.5.5). 앱 창이 파일 놓기를 먼저 받아(파이썬 도구용) 도구 화면에는
+/// 파일이 가지 않으므로, 앱이 받은 경로의 파일을 읽어 도구 화면에 넘긴다(src/lib/htmlToolDownload.ts).
+#[tauri::command]
+async fn read_dropped_file(path: String) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let meta = fs::metadata(&path).map_err(|_| "파일이 없습니다. 옮겨졌거나 지워졌을 수 있습니다.".to_string())?;
+        if !meta.is_file() {
+            return Err("폴더는 넣을 수 없습니다.".to_string());
+        }
+        if meta.len() > TOOL_DOWNLOAD_MAX_BYTES as u64 {
+            return Err("파일이 너무 커서(512MB 넘음) 넣지 못했습니다.".to_string());
+        }
+        fs::read(&path)
+            .map(tauri::ipc::Response::new)
+            .map_err(|error| format!("파일을 읽지 못했습니다: {error}"))
+    })
+    .await
+    .map_err(|error| format!("파일을 읽지 못했습니다: {error}"))?
+}
+
 /// 작업 결과가 저장된 파일이나 폴더를 탐색기로 연다.
 /// 파일 경로를 주면 그 파일이 든 폴더를 연다.
 #[tauri::command]
@@ -983,6 +1003,7 @@ pub fn run() {
             reveal_path,
             file_sizes,
             path_kinds,
+            read_dropped_file,
             run_native_tool,
             cancel_native_tool,
             board_update::check_board_update,
