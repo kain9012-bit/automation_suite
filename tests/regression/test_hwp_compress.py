@@ -161,6 +161,8 @@ class Fake:
         self.couninit = 0
         self.source_for_hwp: Path | None = None   # SaveAs 가 써 줄 hwpx
         self.open_ok = True
+        # 내용에 CRASH 가 든 hwp 는 hwpx 로 저장하면 한글이 꺼진다(사용자매뉴얼). 한글로 hwp 로 다시 저장한 사본은 꺼지지 않는다.
+        self.crash = False
 
 
 F = Fake()
@@ -185,24 +187,50 @@ class FakeHwp:
                 hwp.visible.append(bool(v))
 
         win = Win()
-        w.Item = lambda _i: win
+
+        def item(_i):
+            hwp.alive()
+            return win
+
+        w.Item = item
         self.XHwpWindows = w
+        self.dead = False
+        self.doc = b""
+        self.saved = []
+
+    def alive(self):
+        if self.dead:
+            raise Exception(-2147023170, "원격 프로시저를 호출하지 못했습니다.", None, None)
 
     def RegisterModule(self, _k, name):
         return name in F.accepted
 
     def Open(self, path, fmt="", opt=""):
+        self.alive()
         self.opened.append(path)
+        self.doc = Path(path).read_bytes()
         return F.open_ok
 
     def SaveAs(self, path, fmt=None, arg=None):
+        self.alive()
+        fmt = str(fmt or "").upper()
+        if fmt == "HWP":
+            Path(path).write_bytes(self.doc + b"|resaved")
+            self.saved.append(fmt)
+            return True
+        if F.crash and b"CRASH" in self.doc and b"|resaved" not in self.doc:
+            self.dead = True
+            self.alive()
+        self.saved.append(fmt)
         Path(path).write_bytes(F.source_for_hwp.read_bytes())
         return True
 
     def Clear(self, _n):
+        self.alive()
         return True
 
     def Quit(self):
+        self.alive()
         self.quit = True
 
 
@@ -632,6 +660,23 @@ def _(tmp):
     assert (tmp / "a_용량축소.hwpx").read_bytes() == src.read_bytes()
     assert "그대로" in result["popup"]["message"], result["popup"]["message"]
 
+
+
+@check("옛 한글(hwp): hwpx 로 저장할 때 한글이 꺼지는 파일은 새 한글로 hwp 로 다시 저장한 뒤 바꾸고, 다음 파일도 이어서")
+def _(tmp):
+    F.source_for_hwp = make_hwpx(tmp / "_src.hwpx")
+    F.crash = True
+    manual = tmp / "매뉴얼.hwp"
+    manual.write_bytes(b"\xd0\xcf\x11\xe0 CRASH")
+    plain = tmp / "보통.hwp"
+    plain.write_bytes(b"\xd0\xcf\x11\xe0 plain")
+    code, result, progress, err = run({"inputs": [str(manual), str(plain)]})
+    assert code == 0, err
+    assert (tmp / "매뉴얼_용량축소.hwpx").exists() and (tmp / "보통_용량축소.hwpx").exists(), result
+    assert len(F.hwps) == 2 and F.hwps[0].dead and F.hwps[1].quit, f"한글 {len(F.hwps)}개"
+    assert "HWP" in F.hwps[1].saved, F.hwps[1].saved
+    assert any("다시 저장한 뒤 바꿉니다" in p for p in progress), progress
+    assert F.coinit == F.couninit == 1, (F.coinit, F.couninit)
 
 if __name__ == "__main__":
     for name, ok, detail in RESULTS:

@@ -776,6 +776,14 @@
         return;
       }
       try{
+        // JB업무ON 앱 안에서는 앱이 직접 클립보드에 넣는다. 브라우저 복사로는 투명한 배경이 한글에서 검게 붙는다
+        // (지역별 수치 지도 시각화 1.5.1 과 같음). 새 창(브라우저)에서는 원래대로 브라우저가 복사한다.
+        if(typeof window.__jbeduCopyImage === 'function'){
+          const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+          await window.__jbeduCopyImage(pngBlob);
+          showStatus(renderStatusEl, 'success', '워드클라우드 이미지를 클립보드에 복사했습니다.');
+          return;
+        }
         if(!navigator.clipboard || typeof ClipboardItem === 'undefined'){
           showStatus(renderStatusEl, 'warning', '이 환경에서는 이미지 복사가 제한됩니다. PNG 다운로드를 사용하세요.');
           return;

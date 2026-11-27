@@ -120,6 +120,15 @@ def _open(hwp, src: str) -> None:
     raise HancomError("한글에서 파일을 열지 못했습니다: " + " | ".join(errors[-2:]))
 
 
+def _alive(hwp) -> bool:
+    """한글이 꺼지지 않고 응답하는지."""
+    try:
+        hwp.XHwpWindows.Item(0)
+        return True
+    except Exception:
+        return False
+
+
 def _save_hwpx(hwp, dst: str) -> None:
     errors = []
     for fmt in ("HWPX", "HWPXDocument"):
@@ -153,7 +162,34 @@ def convert_to_hwpx(src: Path, dst: Path) -> None:
         except Exception:
             pass
         _open(hwp, str(tmp_in))
-        _save_hwpx(hwp, str(tmp_out))
+        try:
+            _save_hwpx(hwp, str(tmp_out))
+        except HancomError:
+            if _alive(hwp):
+                raise
+            # 어떤 hwp 는 hwpx 로 저장하는 순간 한글이 꺼진다(사용자매뉴얼 7개, 한글 2020·2024).
+            # 같은 문서를 한글로 hwp 사본에 다시 저장해 열면 꺼지지 않았으므로 새 한글로 그렇게 한 번 더 한다.
+            hwp = _hwp_object()
+            _register_security(hwp)
+            try:
+                hwp.XHwpWindows.Item(0).Visible = False
+            except Exception:
+                pass
+            _open(hwp, str(tmp_in))
+            tmp_re = work / "resaved.hwp"
+            hwp.SaveAs(str(tmp_re), "HWP", "")
+            hwp.Clear(1)
+            _open(hwp, str(tmp_re))
+            try:
+                tmp_out.unlink()
+            except OSError:
+                pass
+            try:
+                _save_hwpx(hwp, str(tmp_out))
+            except HancomError:
+                if _alive(hwp):
+                    raise
+                raise HancomError("이 파일을 hwpx 로 바꾸는 중 한글이 두 번 꺼졌습니다.") from None
         # 제대로 된 hwpx(ZIP)인지 확인한 뒤에만 쓴다.
         with open(tmp_out, "rb") as f:
             if f.read(2) != b"PK":

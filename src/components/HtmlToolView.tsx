@@ -23,6 +23,7 @@ import {
   framePoint,
   injectDownloadBridge,
   mimeForName,
+  readKeyMessage,
   readCaptureMessage,
   readCopyImageMessage,
   readDownloadMessage,
@@ -56,6 +57,12 @@ export function HtmlToolView({ tool }: { tool: ToolManifest }) {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (!frameRef.current || event.source !== frameRef.current.contentWindow) return;
+      // 도구 화면 안에서 누른 단축키(Ctrl+K 도구 검색, 빠른 실행 단축키)를 앱 창에 다시 일으킨다(1.5.5).
+      const key = readKeyMessage(event.data);
+      if (key) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true }));
+        return;
+      }
       // 도구가 그림 복사를 맡기면 클립보드에 넣고 결과를 도구에 돌려준다(지역별 수치·학교 위치 지도 시각화).
       const copy = readCopyImageMessage(event.data);
       if (copy) {

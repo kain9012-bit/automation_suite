@@ -959,6 +959,36 @@ def _(tmp):
     assert not (tmp / "a.pdf").exists() and not [f for _p, f in S.hwps[0].saved if f == "PDF"]
 
 
+# ------------------------------------------------------------------ 13. 한글→PDF 변환: 한글 열기·꺼짐(1.5.5, 다형식 PDF 통합 1.5.4 와 같게)
+@check("13 한글→PDF 변환: hwpx 로 저장할 때 한글이 꺼지는 hwp 는 다시 띄워 hwp 로 다시 저장한 뒤 PDF")
+def _(tmp):
+    S.hwpx_crash = {"m.hwp"}
+    (src,) = make_files(tmp, ["m.hwp"])
+    notes: list[str] = []
+    ok, msg = pdfconv.convert_with_hancom(src, tmp / "m.pdf", notes.append)
+    assert ok and (tmp / "m.pdf").read_bytes().startswith(b"%PDF"), msg
+    assert len(S.hwps) == 2 and S.hwps[0].dead, f"한글을 {len(S.hwps)}번 띄움"
+    assert S.hwps[1].opened[:2] == ["m.hwp", "m.hwp|resaved"], S.hwps[1].opened
+    assert any("다시 저장한 뒤 변환합니다" in n for n in notes), notes
+    assert S.hwps[1].quit_called and balanced(), (S.coinit, S.couninit)
+
+
+@check("13 한글→PDF 변환: 꺼지지 않는 hwp 는 한글을 한 번만 띄우고 다시 저장하지 않음")
+def _(tmp):
+    (src,) = make_files(tmp, ["a.hwp"])
+    ok, msg = pdfconv.convert_with_hancom(src, tmp / "a.pdf", None)
+    assert ok and len(S.hwps) == 1, (msg, len(S.hwps))
+    assert "HWP" not in [fmt for _p, fmt in S.hwps[0].saved], S.hwps[0].saved
+
+
+@check("13 한글→PDF 변환: 열기 오류는 '매개 변수의 개수' 예비 호출에 가리지 않고 그대로 알림")
+def _(tmp):
+    S.open_raises = True
+    (src,) = make_files(tmp, ["a.hwpx"])
+    ok, msg = pdfconv.convert_with_hancom(src, tmp / "a.pdf", None)
+    assert not ok and "open boom" in msg and "매개 변수" not in msg, msg
+
+
 # ------------------------------------------------------------------ 결과
 failures = 0
 for name, ok, detail in RESULTS:

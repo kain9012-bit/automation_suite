@@ -60,8 +60,9 @@ class HancomConverter:
             import win32com.client.dynamic
         except Exception as exc:
             raise HancomError(NO_HANCOM) from exc
-        pythoncom.CoInitialize()
-        self._pythoncom = pythoncom
+        if self._pythoncom is None:  # 한글이 꺼져 다시 띄울 때는 COM 을 또 초기화하지 않는다(close 에서 한 번만 끝냄)
+            pythoncom.CoInitialize()
+            self._pythoncom = pythoncom
         errors = []
         for pid in ("HWPFrame.HwpObject", "HwpFrame.HwpObject", "HWPFrame.HwpObject.1", "HwpFrame.HwpObject.1"):
             try:
@@ -114,32 +115,29 @@ class HancomConverter:
                 pass
         shutil.copy2(src, tmp_in)
         try:
-            errors = []
-            opened = False
-            for fmt, option in (("", ""), ("HWP", ""), ("HWP", "forceopen:true"), ("", "forceopen:true")):
-                try:
-                    if hwp.Open(str(tmp_in), fmt, option) is False:
-                        errors.append(f"Open False ({fmt}, {option})")
-                        continue
-                    opened = True
-                    break
-                except Exception as exc:
-                    errors.append(str(exc))
-            if not opened:
-                raise HancomError("한글에서 파일을 열지 못했습니다: " + " | ".join(errors[-2:]))
-
-            errors = []
-            saved = False
-            for fmt in ("HWPX", "HWPXDocument"):
-                try:
-                    if hwp.SaveAs(str(tmp_out), fmt, "") is False:
-                        errors.append(f"SaveAs False ({fmt})")
-                        continue
-                    if tmp_out.exists() and tmp_out.stat().st_size > 0:
-                        saved = True
-                        break
-                except Exception as exc:
-                    errors.append(str(exc))
+            self._open(hwp, tmp_in)
+            saved, errors = self._save_hwpx(hwp, tmp_out)
+            if not saved and not self._alive(hwp):
+                # 어떤 hwp 는 hwpx 로 저장하는 순간 한글이 꺼진다(사용자매뉴얼 7개, 한글 2020·2024).
+                # 같은 문서를 한글로 hwp 사본에 다시 저장해 열면 꺼지지 않았으므로 새 한글로 그렇게 한 번 더 한다.
+                # 꺼진 한글을 그대로 두면 다음 파일도 모두 실패하므로 버리고 새로 띄운다.
+                self._hwp = None
+                self._say(f"{src.name}: 한글이 꺼져 다시 띄웠습니다. 한글로 한 번 다시 저장한 뒤 바꿉니다.")
+                hwp = self._start()
+                self._open(hwp, tmp_in)
+                tmp_re = self._work / "resaved.hwp"
+                for p in (tmp_re, tmp_out):
+                    try:
+                        p.unlink()
+                    except OSError:
+                        pass
+                hwp.SaveAs(str(tmp_re), "HWP", "")
+                hwp.Clear(1)
+                self._open(hwp, tmp_re)
+                saved, errors = self._save_hwpx(hwp, tmp_out)
+                if not saved and not self._alive(hwp):
+                    self._hwp = None
+                    raise HancomError("이 파일을 바꾸는 중 한글이 두 번 꺼졌습니다.")
             if not saved:
                 raise HancomError("한글에서 hwpx 로 저장하지 못했습니다: " + " | ".join(errors[-2:]))
             # 제대로 된 hwpx(ZIP)인지 확인한 뒤에만 쓴다.
@@ -152,9 +150,47 @@ class HancomConverter:
         finally:
             # 다음 파일을 열기 전에 문서를 비운다(저장 여부를 묻지 않음).
             try:
-                hwp.Clear(1)
+                if self._hwp is not None:
+                    self._hwp.Clear(1)
             except Exception:
                 pass
+
+    @staticmethod
+    def _alive(hwp) -> bool:
+        """한글이 꺼지지 않고 응답하는지."""
+        try:
+            hwp.XHwpWindows.Item(0)
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def _open(hwp, path: Path) -> None:
+        errors = []
+        for fmt, option in (("", ""), ("HWP", ""), ("HWP", "forceopen:true"), ("", "forceopen:true")):
+            try:
+                if hwp.Open(str(path), fmt, option) is False:
+                    errors.append(f"Open False ({fmt}, {option})")
+                    continue
+                return
+            except Exception as exc:
+                errors.append(str(exc))
+        raise HancomError("한글에서 파일을 열지 못했습니다: " + " | ".join(errors[-2:]))
+
+    @staticmethod
+    def _save_hwpx(hwp, tmp_out: Path):
+        """hwpx 로 저장했으면 (True, []), 못 했으면 (False, 오류 목록)."""
+        errors = []
+        for fmt in ("HWPX", "HWPXDocument"):
+            try:
+                if hwp.SaveAs(str(tmp_out), fmt, "") is False:
+                    errors.append(f"SaveAs False ({fmt})")
+                    continue
+                if tmp_out.exists() and tmp_out.stat().st_size > 0:
+                    return True, []
+            except Exception as exc:
+                errors.append(str(exc))
+        return False, errors
 
     def close(self) -> None:
         """한글을 끈다. 끄지 않으면 프로세스가 남아 파일을 붙잡는다."""

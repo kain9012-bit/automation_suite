@@ -20,9 +20,11 @@ import {
   FILE_DRAG_MESSAGE,
   FILE_DROP_MESSAGE,
   framePoint,
+  KEY_MESSAGE,
   injectDownloadBridge,
   mimeForName,
   readDownloadMessage,
+  readKeyMessage,
 } from "../../src/lib/htmlToolDownload.ts";
 import { toolGuideSteps } from "../../src/lib/toolGuides.ts";
 
@@ -187,6 +189,16 @@ test("끌어다 놓은 위치: 물리 화소 → iframe 안 CSS 화소, 밖이�
   assert.equal(framePoint({ x: 300, y: 240 }, frame, 1.5), null);
   assert.equal(framePoint({ x: 2000, y: 2000 }, frame, 1), null);
   assert.deepEqual(framePoint({ x: 240, y: 60 }, frame, 0), { x: 0, y: 0 });
+});
+test("단축키(1.5.5): 도구 화면의 Ctrl·Alt·Win 조합만 앱으로 받아들임", () => {
+  assert.ok(injectDownloadBridge("<head></head>").includes(`"${KEY_MESSAGE}"`));
+  assert.deepEqual(readKeyMessage({ type: KEY_MESSAGE, key: "k", code: "KeyK", ctrlKey: true }), {
+    key: "k", code: "KeyK", ctrlKey: true, altKey: false, shiftKey: false, metaKey: false,
+  });
+  assert.equal(readKeyMessage({ type: KEY_MESSAGE, key: "k" }), null);
+  assert.equal(readKeyMessage({ type: "other", key: "k", ctrlKey: true }), null);
+  assert.equal(readKeyMessage({ type: KEY_MESSAGE, key: "", ctrlKey: true }), null);
+  assert.equal(readKeyMessage(null), null);
 });
 
 console.log(`\n${passed}개 통과`);

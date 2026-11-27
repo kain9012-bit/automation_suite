@@ -120,6 +120,15 @@ def get_hwp_object():
     )
 
 
+def _hwp_alive(hwp) -> bool:
+    """한글이 꺼지지 않고 응답하는지."""
+    try:
+        hwp.XHwpWindows.Item(0)
+        return True
+    except Exception:
+        return False
+
+
 def register_security_module(hwp) -> bool:
     """한글이 파일 접근 허락 창을 띄우지 않게 하는 보안 모듈. 설치 방식마다 이름이 달라
     여러 개를 시도한다. 하나도 등록되지 않으면 False."""
@@ -145,10 +154,9 @@ def register_security_module(hwp) -> bool:
 def _open_document(hwp, path: str) -> None:
     """문서를 연다. 열지 못하면 예외. Open 이 False 를 돌려주거나 문서가 비어 있으면
     한글은 처음 빈 문서를 그대로 들고 있어, 그대로 저장하면 빈 PDF 가 나온다."""
-    try:
-        result = hwp.Open(path, "", "")
-    except Exception:
-        result = hwp.Open(path)
+    # 예전에는 실패하면 hwp.Open(경로) 로 한 번 더 열었는데, 그 호출은 늘 '매개 변수의 개수가 잘못되었습니다'로
+    # 실패해 첫 오류를 가렸다(한글 2020 에서 확인, 다형식 PDF 통합 1.5.4 와 같음).
+    result = hwp.Open(path, "", "")
     if result is not None and not result:
         raise RuntimeError("한글에서 파일을 열지 못했습니다.")
     try:
@@ -173,21 +181,24 @@ def convert_with_hancom(
     temp_dir = None
 
     try:
-        hwp = get_hwp_object()
+        def _start_hwp():
+            new = get_hwp_object()
+            security_ok = register_security_module(new)
 
-        security_ok = register_security_module(hwp)
-
-        # 보안 모듈이 없으면 한글이 '접근 허용' 창을 띄운다. 창을 숨기면 그 창도 안 보여
-        # 누를 수 없고 변환이 끝나지 않으므로, 그때는 한글 창을 보여 준다.
-        try:
-            hwp.XHwpWindows.Item(0).Visible = not security_ok
-        except Exception:
-            pass
-        if not security_ok and progress is not None:
+            # 보안 모듈이 없으면 한글이 '접근 허용' 창을 띄운다. 창을 숨기면 그 창도 안 보여
+            # 누를 수 없고 변환이 끝나지 않으므로, 그때는 한글 창을 보여 준다.
             try:
-                progress(ALLOW_HINT)
+                new.XHwpWindows.Item(0).Visible = not security_ok
             except Exception:
                 pass
+            if not security_ok and progress is not None:
+                try:
+                    progress(ALLOW_HINT)
+                except Exception:
+                    pass
+            return new
+
+        hwp = _start_hwp()
 
         # 원본 프로그램처럼 임시폴더에 복사해서 열기
         temp_dir = Path(tempfile.mkdtemp(prefix="hwp2pdf_"))
@@ -219,6 +230,34 @@ def convert_with_hancom(
                 needs_reset = _save_as_hwpx(hwp, tmp_x) and reset_hwpx_print_method(tmp_x, tmp_fixed)
             except Exception:
                 needs_reset = False
+            if not _hwp_alive(hwp):
+                # 어떤 hwp 는 hwpx 로 저장하는 순간 한글이 꺼진다(사용자매뉴얼 7개, 한글 2020·2024).
+                # 같은 문서를 한글로 hwp 사본에 다시 저장해 열면 꺼지지 않았으므로 그렇게 한 번 더 한다(1.5.4 PDF 통합과 같음).
+                if progress is not None:
+                    try:
+                        progress(f"{input_path.name}: 한글이 꺼져 다시 띄웠습니다. 한글로 한 번 다시 저장한 뒤 변환합니다.")
+                    except Exception:
+                        pass
+                hwp = _start_hwp()
+                try:
+                    _open_document(hwp, str(tmp_in))
+                    tmp_re = temp_dir / "resaved.hwp"
+                    hwp.SaveAs(str(tmp_re), "HWP", "")
+                    hwp.Clear(1)
+                    _open_document(hwp, str(tmp_re))
+                except Exception as e:
+                    return False, str(e)
+                try:
+                    tmp_x.unlink(missing_ok=True)  # 꺼질 때 반쯤 쓰인 사본이 남았을 수 있다
+                except Exception:
+                    pass
+                try:
+                    needs_reset = _save_as_hwpx(hwp, tmp_x) and reset_hwpx_print_method(tmp_x, tmp_fixed)
+                except Exception:
+                    needs_reset = False
+                if not _hwp_alive(hwp):
+                    return False, "이 파일을 변환하는 중 한글이 두 번 꺼졌습니다."
+                tmp_in = tmp_re
             if needs_reset:
                 try:
                     hwp.Clear(1)

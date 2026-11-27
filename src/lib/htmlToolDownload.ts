@@ -24,6 +24,9 @@
  * 놓은 파일이 가지 않는다. 그래서 앱이 받은 끌기·놓기를 도구에 넘기고(HtmlToolView), 이 스크립트가 놓은 자리의
  * 요소에 dragenter·dragover·dragleave·drop 을 일으킨다. drop 의 dataTransfer.files 에는 앱이 읽은 파일이 들어 있어
  * 도구의 원래 끌어다 놓기 코드가 그대로 돈다(투명 배경·화면 캡처·문서 용량 줄이기).
+ *
+ * 단축키(1.5.5): 도구 화면 안을 누른 뒤에는 키가 iframe 에만 가서 앱의 Ctrl+K(도구 검색)·빠른 실행 단축키가
+ * 듣지 못했다. Ctrl·Alt·Win 을 함께 누른 키 중 도구가 쓰지 않은 것(preventDefault 안 함)만 앱에 넘긴다.
  */
 
 export const DOWNLOAD_MESSAGE = "jbedu-tool-download";
@@ -35,6 +38,7 @@ export const PIN_MESSAGE = "jbedu-tool-pin";
 export const PIN_RESULT = "jbedu-tool-pin-result";
 export const FILE_DRAG_MESSAGE = "jbedu-tool-file-drag";
 export const FILE_DROP_MESSAGE = "jbedu-tool-file-drop";
+export const KEY_MESSAGE = "jbedu-tool-key";
 /** 화면 캡처를 쓸 수 있는 도구 */
 export const CAPTURE_TOOL_ID = "screen_capture";
 
@@ -104,6 +108,16 @@ const BRIDGE = `(function () {
       });
     });
   };
+  window.addEventListener("keydown", function (event) {
+    if (!(event.ctrlKey || event.altKey || event.metaKey)) return;
+    if (/^(Control|Alt|Meta|Shift)$/.test(event.key)) return;
+    // 도구가 이 키를 쓰면(Ctrl+Z 등) 넘기지 않는다. 도구 처리가 모두 끝난 뒤에 본다.
+    setTimeout(function () {
+      if (event.defaultPrevented) return;
+      window.parent.postMessage({ type: "${KEY_MESSAGE}", key: event.key, code: event.code, ctrlKey: event.ctrlKey,
+        altKey: event.altKey, shiftKey: event.shiftKey, metaKey: event.metaKey }, "*");
+    }, 0);
+  });
   var dragTarget = null;
   function at(x, y) {
     return document.elementFromPoint(x, y) || document.documentElement;
@@ -274,4 +288,20 @@ export function framePoint(
   const x = position.x / (ratio || 1) - frame.left;
   const y = position.y / (ratio || 1) - frame.top;
   return x >= 0 && y >= 0 && x < frame.width && y < frame.height ? { x, y } : null;
+}
+
+/** 도구 화면에서 넘어온 단축키인지와 그 키(KeyboardEvent 를 다시 만들 값). Ctrl·Alt·Win 이 없으면 받지 않는다. */
+export function readKeyMessage(data: unknown): KeyboardEventInit | null {
+  if (!data || typeof data !== "object") return null;
+  const m = data as Record<string, unknown>;
+  if (m.type !== KEY_MESSAGE || typeof m.key !== "string" || !m.key) return null;
+  const init = {
+    key: m.key,
+    code: typeof m.code === "string" ? m.code : "",
+    ctrlKey: m.ctrlKey === true,
+    altKey: m.altKey === true,
+    shiftKey: m.shiftKey === true,
+    metaKey: m.metaKey === true,
+  };
+  return init.ctrlKey || init.altKey || init.metaKey ? init : null;
 }
