@@ -232,6 +232,15 @@ def _register_hwp_security_module(hwp) -> Tuple[bool, str]:
     return False, ""
 
 
+def _hwp_alive(hwp) -> bool:
+    """한글이 꺼지지 않고 응답하는지."""
+    try:
+        hwp.XHwpWindows.Item(0)
+        return True
+    except Exception:
+        return False
+
+
 def _set_hwp_visible(hwp, visible: bool) -> None:
     try:
         hwp.XHwpWindows.Item(0).Visible = visible
@@ -251,21 +260,24 @@ def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressF
     hwp = None
     temp_dir = None
     try:
-        # 늦은 바인딩: gen_py 캐시가 깨진 PC 에서 "CLSIDToPackageMap" 오류가 나지 않게 한다.
+        def _start_hwp():
+            # 늦은 바인딩: gen_py 캐시가 깨진 PC 에서 "CLSIDToPackageMap" 오류가 나지 않게 한다.
+            new = win32com.client.dynamic.Dispatch("HWPFrame.HwpObject")
+            registered, _module_name = _register_hwp_security_module(new)
+            if registered:
+                _set_hwp_visible(new, False)
+            else:
+                # 보안 모듈이 없으면 한글이 파일 접근 허용 창을 띄운다. 창을 숨기면
+                # 그 질문이 안 보여 작업이 멈춘 것처럼 되므로 한글 창을 보이게 둔다.
+                _set_hwp_visible(new, True)
+                if progress is not None:
+                    progress(f"{input_path.name}: {HWP_ALLOW_NOTICE}")
+            return new
+
         try:
-            hwp = win32com.client.dynamic.Dispatch("HWPFrame.HwpObject")
+            hwp = _start_hwp()
         except Exception as e:
             return False, f"한글(HWP)을 실행할 수 없습니다. 한글 설치 여부를 확인하세요. ({e})"
-
-        registered, _module_name = _register_hwp_security_module(hwp)
-        if registered:
-            _set_hwp_visible(hwp, False)
-        else:
-            # 보안 모듈이 없으면 한글이 파일 접근 허용 창을 띄운다. 창을 숨기면
-            # 그 질문이 안 보여 작업이 멈춘 것처럼 되므로 한글 창을 보이게 둔다.
-            _set_hwp_visible(hwp, True)
-            if progress is not None:
-                progress(f"{input_path.name}: {HWP_ALLOW_NOTICE}")
 
         temp_dir = Path(tempfile.mkdtemp(prefix="hwp2pdf_"))
         ext = input_path.suffix.lower()
@@ -282,10 +294,11 @@ def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressF
                 pass  # 고치지 못하면 예전처럼 그대로 연다
 
         def _open(path: Path) -> None:
-            try:
-                hwp.Open(str(path), "", "")
-            except Exception:
-                hwp.Open(str(path))
+            # 예전에는 실패하면 hwp.Open(경로) 로 한 번 더 열었는데, 그 호출은 늘
+            # '매개 변수의 개수가 잘못되었습니다' 로 실패해 첫 오류를 가렸다(한글 2020 에서 확인).
+            # 열기가 False 를 돌려주면(접근 허용 창에서 '허용 안 함' 등) 빈 문서가 PDF 로 만들어지므로 실패로 본다.
+            if hwp.Open(str(path), "", "") is False:
+                raise RuntimeError(f"한글이 파일을 열지 못했습니다. 접근 허용 창이 떴다면 [허용]을 눌러 주세요. ({path.name})")
 
         _open(tmp_in)
 
@@ -299,6 +312,28 @@ def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressF
                 needs_reset = _save_as_hwpx(hwp, tmp_x) and reset_hwpx_print_method(tmp_x, tmp_fixed)
             except Exception:
                 needs_reset = False
+            if not _hwp_alive(hwp):
+                # 어떤 hwp 는 hwpx 로 저장하는 순간 한글이 꺼진다(사용자매뉴얼 7개, 한글 2020·2024).
+                # 같은 문서를 한글로 hwp 사본에 다시 저장해 열면 꺼지지 않았으므로 그렇게 한 번 더 한다.
+                if progress is not None:
+                    progress(f"{input_path.name}: 한글이 꺼져 다시 띄웠습니다. 한글로 한 번 다시 저장한 뒤 변환합니다.")
+                hwp = _start_hwp()
+                _open(tmp_in)
+                tmp_re = temp_dir / "resaved.hwp"
+                hwp.SaveAs(str(tmp_re), "HWP", "")
+                hwp.Clear(1)
+                _open(tmp_re)
+                try:
+                    tmp_x.unlink(missing_ok=True)  # 꺼질 때 반쯤 쓰인 사본이 남았을 수 있다
+                except Exception:
+                    pass
+                try:
+                    needs_reset = _save_as_hwpx(hwp, tmp_x) and reset_hwpx_print_method(tmp_x, tmp_fixed)
+                except Exception:
+                    needs_reset = False
+                if not _hwp_alive(hwp):
+                    return False, "이 파일을 변환하는 중 한글이 두 번 꺼졌습니다."
+                tmp_in = tmp_re
             if needs_reset:
                 try:
                     hwp.Clear(1)

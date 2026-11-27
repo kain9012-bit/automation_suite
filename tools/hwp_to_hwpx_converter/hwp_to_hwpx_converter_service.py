@@ -291,7 +291,10 @@ def replace_file(src_file: Path, dst_file: Path) -> None:
     shutil.copy2(str(src_file), str(dst_file))
 
 
-def convert_hwp_to_hwpx_via_temp(hwp, src_path: str | Path, dst_path: str | Path) -> None:
+def convert_hwp_to_hwpx_via_temp(hwp, src_path: str | Path, dst_path: str | Path, resave: bool = False) -> None:
+    """resave=True 면 연 문서를 한글로 hwp 사본에 한 번 다시 저장하고 그 사본을 열어 hwpx 로 저장한다.
+    어떤 hwp 는 hwpx 로 저장하는 순간 한글이 꺼지는데(사용자매뉴얼 7개, 한글 2020·2024),
+    같은 문서를 이렇게 다시 저장해 열면 꺼지지 않고 저장됐다(7개 모두, 쪽수 같음)."""
     src = Path(src_path).resolve()
     dst = Path(dst_path).resolve()
     temp_dir = Path(tempfile.mkdtemp(prefix="hwp2hwpx_"))
@@ -304,6 +307,15 @@ def convert_hwp_to_hwpx_via_temp(hwp, src_path: str | Path, dst_path: str | Path
         shutil.copy2(str(src), str(tmp_in))
         open_hwp(hwp, str(tmp_in))
         opened = True
+        if resave:
+            tmp_re = temp_dir / "resaved.hwp"
+            hwp.SaveAs(str(tmp_re), "HWP", "")
+            if not tmp_re.exists() or tmp_re.stat().st_size == 0:
+                raise RuntimeError("한글로 다시 저장한 HWP 사본을 만들지 못했습니다.")
+            close_current_hwp_document(hwp)
+            opened = False
+            open_hwp(hwp, str(tmp_re))
+            opened = True
         save_as_hwpx(hwp, str(tmp_out))
 
         if not tmp_out.exists() or tmp_out.stat().st_size == 0:
@@ -439,9 +451,9 @@ def convert_hwp_files_to_hwpx(
                     if not is_hwp_gone_error(exc):
                         raise
                     start_new_hwp()
-                    emit("  - 한글이 응답하지 않아 다시 띄웠습니다. 이 파일을 한 번 더 변환합니다.")
+                    emit("  - 한글이 응답하지 않아 다시 띄웠습니다. 이 파일을 한글로 한 번 다시 저장한 뒤 변환합니다.")
                     try:
-                        convert_hwp_to_hwpx_via_temp(hwp, src_path, dst_path)
+                        convert_hwp_to_hwpx_via_temp(hwp, src_path, dst_path, resave=True)
                     except Exception as retry_exc:
                         if not is_hwp_gone_error(retry_exc):
                             raise

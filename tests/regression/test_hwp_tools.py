@@ -50,6 +50,8 @@ class State:
         # 원본 이름 → 그 파일을 저장할 때 한글이 꺼지는 횟수(-1 이면 늘). 꺼진 한글은 무엇을 시켜도 RPC 오류.
         self.die_on_save: dict[str, int] = {}
         self.on_die = None
+        # hwpx 로 저장하면 한글이 꺼지는 원본(사용자매뉴얼 같은 파일). 한글로 hwp 로 다시 저장한 사본은 꺼지지 않는다.
+        self.hwpx_crash: set[str] = set()
 
 
 S = State()
@@ -74,6 +76,7 @@ class FakeWindows:
         self._w = FakeWindow(hwp)
 
     def Item(self, _i):
+        self._w._hwp.alive()
         return self._w
 
 
@@ -212,8 +215,11 @@ class FakeHwp:
         if self.dead:
             raise rpc_gone()
 
-    def Open(self, path, fmt="", opt=""):
+    def Open(self, path, fmt=None, opt=None):
         self.alive()
+        if fmt is None or opt is None:
+            # 실제 한글(늦은 바인딩)은 인수를 셋 다 주지 않으면 이렇게 실패한다(한글 2020 에서 확인).
+            raise FakeComError(-2147352562, "매개 변수의 개수가 잘못되었습니다.", None, None)
         if S.on_open:
             S.on_open(Path(path).name)
         if S.open_raises:
@@ -244,10 +250,16 @@ class FakeHwp:
             if S.on_die:
                 S.on_die()
             raise rpc_gone()
+        if self.source in S.hwpx_crash and str(fmt or "").upper().startswith("HWPX"):
+            self.dead = True
+            raise rpc_gone()
         self.saved.append((path, fmt))
         if S.save_raises:
             raise RuntimeError("save boom")
         write_by_format(path, fmt or "")
+        if str(fmt or "").upper() == "HWP":
+            # 한글로 다시 저장한 사본: 내용은 같은 문서지만 다시 저장된 것으로 표시한다.
+            Path(path).write_bytes(b"\xd0\xcf\x11\xe0 fake hwp source " + f"{self.source}|resaved".encode("utf-8"))
         if str(fmt or "").upper().startswith("HWPX"):
             # 실제 한글: 다른 이름으로 저장하면 지금 문서가 그 파일이 되고 그 파일을 쥐고 있다.
             self._path = path
@@ -885,6 +897,66 @@ def _(tmp):
     assert batch.success_count == 2 and list(failed) == ["b.hwp"], failed
     assert len(S.hwps) == 1, f"한글을 {len(S.hwps)}번 띄움"
     assert not any("다시 띄웠습니다" in line for line in lines), lines
+
+
+@check("11 HWPX: hwpx 로 저장하면 한글이 꺼지는 파일은 다시 띄운 한글에서 hwp 로 다시 저장해 연 뒤 변환")
+def _(tmp):
+    S.hwpx_crash = {"b.hwp"}
+    batch, failed, lines = _hwpx_batch(tmp, ["a.hwp", "b.hwp", "c.hwp"])
+    assert batch.success_count == 3 and not failed, failed
+    assert len(S.hwps) == 2, f"한글을 {len(S.hwps)}번 띄움"
+    retry = S.hwps[1]
+    assert ("HWP" in [fmt for _p, fmt in retry.saved]) and retry.opened[:2] == ["b.hwp", "b.hwp|resaved"], (retry.saved, retry.opened)
+    assert all((tmp / f"{n}.hwpx").exists() and not (tmp / f"{n}.hwp").exists() for n in "abc")
+    assert any("다시 저장한 뒤 변환합니다" in line for line in lines), lines
+    assert all_quit() and balanced(), (S.coinit, S.couninit)
+
+
+@check("11 HWPX: 꺼지지 않는 파일은 다시 저장하지 않고 예전처럼 한 번에 변환")
+def _(tmp):
+    batch, failed, _lines = _hwpx_batch(tmp, ["a.hwp", "b.hwp"])
+    assert batch.success_count == 2 and not failed, failed
+    assert len(S.hwps) == 1 and "HWP" not in [fmt for _p, fmt in S.hwps[0].saved], S.hwps[0].saved
+
+
+# ------------------------------------------------------------------ 12. 다형식 PDF 통합: 한글 열기·꺼짐
+@check("12 다형식 PDF 통합: hwpx 로 저장할 때 한글이 꺼지는 hwp 는 다시 띄워 hwp 로 다시 저장한 뒤 PDF")
+def _(tmp):
+    S.hwpx_crash = {"m.hwp"}
+    (src,) = make_files(tmp, ["m.hwp"])
+    notes: list[str] = []
+    ok, msg = combiner.convert_with_hancom(src, tmp / "m.pdf", notes.append)
+    assert ok and (tmp / "m.pdf").read_bytes().startswith(b"%PDF"), msg
+    assert len(S.hwps) == 2 and S.hwps[0].dead, f"한글을 {len(S.hwps)}번 띄움"
+    assert S.hwps[1].opened[:2] == ["m.hwp", "m.hwp|resaved"], S.hwps[1].opened
+    assert any("다시 저장한 뒤 변환합니다" in n for n in notes), notes
+    assert S.hwps[1].quit_called and balanced(), (S.coinit, S.couninit)
+
+
+@check("12 다형식 PDF 통합: 꺼지지 않는 hwp 는 한글을 한 번만 띄우고 다시 저장하지 않음")
+def _(tmp):
+    (src,) = make_files(tmp, ["a.hwp"])
+    ok, msg = combiner.convert_with_hancom(src, tmp / "a.pdf", None)
+    assert ok and len(S.hwps) == 1, (msg, len(S.hwps))
+    assert "HWP" not in [fmt for _p, fmt in S.hwps[0].saved], S.hwps[0].saved
+
+
+@check("12 다형식 PDF 통합: 열기 오류는 '매개 변수의 개수' 예비 호출에 가리지 않고 그대로 알림")
+def _(tmp):
+    S.open_raises = True
+    (src,) = make_files(tmp, ["a.hwpx"])
+    ok, msg = combiner.convert_with_hancom(src, tmp / "a.pdf", None)
+    assert not ok and "open boom" in msg and "매개 변수" not in msg, msg
+    assert len(S.hwps[0].opened_paths) == 0 and balanced()
+
+
+@check("12 다형식 PDF 통합: 열기가 False 면 빈 문서를 PDF 로 만들지 않고 실패")
+def _(tmp):
+    S.open_result = False
+    (src,) = make_files(tmp, ["a.hwpx"])
+    ok, msg = combiner.convert_with_hancom(src, tmp / "a.pdf", None)
+    assert not ok and "열지 못했습니다" in msg, msg
+    assert not (tmp / "a.pdf").exists() and not [f for _p, f in S.hwps[0].saved if f == "PDF"]
 
 
 # ------------------------------------------------------------------ 결과
