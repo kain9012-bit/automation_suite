@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   AppWindow,
   ChevronDown,
@@ -28,6 +29,9 @@ import {
   type DeckAction,
   type DeckState,
 } from "../lib/quickDeck";
+import { pathKinds } from "../lib/bridge";
+import { framePoint } from "../lib/htmlToolDownload";
+import { dragDropDecision } from "../hooks/useFileDrop";
 import { HotkeyInput } from "./HotkeyInput";
 import "./quick-launcher.css";
 
@@ -90,6 +94,10 @@ export function QuickLauncher() {
   const [status, setStatus] = useState("");
   const [undo, setUndo] = useState<DeckState[]>([]);
   const deckRef = useRef(deck);
+  // 끌어다 놓기(1.5.6): 카드 위로 끌고 있는지, 놓아서 등록할지 묻는 중인 경로
+  const [dropping, setDropping] = useState(false);
+  const [pending, setPending] = useState<string[]>([]);
+  const cardRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     deckRef.current = deck;
@@ -159,6 +167,74 @@ export function QuickLauncher() {
   );
 
 
+  // 파일·폴더·프로그램을 빠른 실행 카드에 끌어다 놓으면 등록할지 묻는다(1.5.6).
+  // 1.2.9 때 뺀 까닭: 'enter'(창에 들어옴) 신호에도 파일 경로가 실려 오는데 이를 놓은 것으로 받아,
+  // 다른 프로그램(공문 기안창 등)으로 끌고 가다 이 카드 위를 지나기만 해도 등록됐다.
+  // 이제 도구 화면(useFileDrop)과 같이 실제로 놓았을 때(drop)만, 그리고 카드 안에 놓았을 때만 받는다.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    const inside = (position?: { x: number; y: number }) => {
+      const card = cardRef.current;
+      return !!card && !!position && framePoint(position, card.getBoundingClientRect(), window.devicePixelRatio) !== null;
+    };
+    try {
+      void getCurrentWebview()
+        .onDragDropEvent((event) => {
+          if (cancelled) return;
+          const payload = event.payload as { type: string; paths?: string[]; position?: { x: number; y: number } };
+          const decision = dragDropDecision(payload);
+          const here = inside(payload.position);
+          if (payload.type === "drop") {
+            setDropping(false);
+            if (here && decision.paths?.length) setPending(decision.paths);
+            return;
+          }
+          if (decision.highlight !== undefined) setDropping(decision.highlight && here);
+        })
+        .then((stop) => {
+          if (cancelled) stop();
+          else unlisten = stop;
+        })
+        .catch(() => undefined);
+    } catch {
+      // 설치된 앱이 아닌 곳(개발용 브라우저)에서는 끌어다 놓기를 받지 않는다.
+    }
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  /** 물어본 뒤 등록한다. 폴더인지는 실제로 확인한다(이름에 점이 있는 폴더도 있다). */
+  const confirmPending = async () => {
+    const paths = pending;
+    setPending([]);
+    const kinds: string[] = await pathKinds(paths).catch(() => paths.map(() => "file"));
+    let added = 0;
+    let skipped = 0;
+    let missing = 0;
+    paths.forEach((path, index) => {
+      if (kinds[index] === "missing") {
+        missing += 1;
+        return;
+      }
+      const guess = guessFromPath(path);
+      const type: ActionType = kinds[index] === "folder" ? "folder" : guess.type === "folder" ? "file" : guess.type;
+      const name = kinds[index] === "folder" ? path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path : guess.name;
+      if (addAction({ ...emptyAction(type), name, target: path })) added += 1;
+      else skipped += 1;
+    });
+    const notes = [skipped ? `이미 있던 ${skipped}개는 건너뜀` : "", missing ? `찾지 못한 ${missing}개는 뺌` : ""].filter(Boolean);
+    setStatus(
+      added
+        ? `${added}개를 빠른 실행에 등록했습니다.${notes.length ? ` (${notes.join(", ")})` : ""}`
+        : skipped
+          ? "이미 등록된 항목입니다."
+          : "등록할 파일을 찾지 못했습니다.",
+    );
+  };
+
   const saveEditor = () => {
     if (!editor || !editor.name.trim()) {
       setStatus("버튼 이름을 입력해 주세요.");
@@ -217,7 +293,7 @@ export function QuickLauncher() {
   };
 
   return (
-    <section className="quick-launcher" data-tour="quick-launcher">
+    <section ref={cardRef} className={`quick-launcher${dropping ? " is-dropping" : ""}`} data-tour="quick-launcher">
       <header className="launcher-head">
         <div>
           <h2>빠른 실행</h2>
@@ -259,7 +335,7 @@ export function QuickLauncher() {
             <Layers3 size={30} />
             <strong>아직 등록한 버튼이 없습니다.</strong>
             <span>
-              <b>새 버튼</b>을 눌러 사이트·폴더·파일·프로그램을 등록하세요.
+              <b>새 버튼</b>을 눌러 사이트·폴더·파일·프로그램을 등록하거나, 파일·폴더를 여기에 끌어다 놓으세요.
             </span>
           </div>
         )}
@@ -300,6 +376,23 @@ export function QuickLauncher() {
           </article>
         ))}
       </div>
+
+      {!!pending.length && (
+        <div className="launcher-confirm" role="dialog" aria-label="빠른 실행 등록">
+          <div className="confirm-text">
+            <strong>{pending.length}개를 빠른 실행에 등록할까요?</strong>
+            <span title={pending.join("\n")}>{pending.map((path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop()).join(", ")}</span>
+          </div>
+          <div className="confirm-buttons">
+            <button className="confirm-yes" onClick={() => void confirmPending()}>
+              등록
+            </button>
+            <button className="confirm-no" onClick={() => setPending([])}>
+              취소
+            </button>
+          </div>
+        </div>
+      )}
 
       {(status || undo.length > 0 || deck.recent[0]) && (
         <footer className="launcher-foot">

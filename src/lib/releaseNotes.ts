@@ -22,6 +22,19 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.5.6",
+    added: [],
+    changed: [
+      {
+        tool: "빠른 실행 (홈)",
+        items: [
+          "파일·폴더·프로그램을 빠른 실행 칸에 끌어다 놓아 버튼으로 등록(놓으면 등록할지 한 번 묻고, 이미 있는 것은 건너뜀)",
+          "예전에 이 기능을 뺐던 까닭(다른 프로그램으로 파일을 끌고 가다 빠른 실행 칸 위를 지나기만 해도 등록되던 문제)을 고쳐, 실제로 칸 안에 놓았을 때만 받음",
+        ],
+      },
+    ],
+  },
+  {
     version: "1.5.5",
     added: [],
     changed: [

@@ -370,3 +370,87 @@
     grid-column: span 1;
   }
 }
+
+/* 끌어다 놓기(1.5.6): 카드 위로 파일을 끌고 오면 카드에 테두리와 안내를 띄운다. */
+.quick-launcher.is-dropping {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.quick-launcher.is-dropping::after {
+  content: "여기에 놓으면 빠른 실행 버튼으로 등록할 수 있습니다";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* 끌어다 놓은 파일을 등록할지 묻는 줄 */
+.launcher-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.launcher-confirm .confirm-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.launcher-confirm .confirm-text strong {
+  font-size: 14px;
+}
+
+.launcher-confirm .confirm-text span {
+  overflow: hidden;
+  font-size: 12px;
+  opacity: 0.75;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.launcher-confirm .confirm-buttons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.launcher-confirm button {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.launcher-confirm .confirm-yes {
+  border: 1px solid var(--accent-strong);
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+:root.dark .launcher-confirm .confirm-yes {
+  color: #0b1b2e;
+}
+
+.launcher-confirm .confirm-no {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+}
