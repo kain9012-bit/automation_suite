@@ -1,0 +1,13 @@
+{
+  "id": "event_signboard",
+  "name": "행사 안내판",
+  "top_tab": "업무 자동화",
+  "type": "html",
+  "entry": "web/index.html",
+  "icon": "",
+  "description": "행사 제목·일시·장소를 넣어 안내판을 인쇄하거나 한글·PDF·파워포인트·그림 파일로 저장합니다.",
+  "order": 42,
+  "enabled": true,
+  "version": "1.0.0",
+  "keywords": ["안내판", "행사 안내", "행사 안내판", "안내문", "표지판", "화살표", "연수", "회의", "한글 양식", "hwpx", "인쇄"]
+}

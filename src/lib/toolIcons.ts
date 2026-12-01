@@ -35,6 +35,7 @@ import {
   Newspaper,
   PackageOpen,
   PencilLine,
+  Presentation,
   QrCode,
   School,
   Scissors,
@@ -116,6 +117,7 @@ export const TOOL_ICONS: Record<string, LucideIcon> = {
   k_edufine_group_register: Users,
   evidence_spine_label: Library,
   meeting_nameplate: IdCard,
+  event_signboard: Presentation,
   // 간단 도구
   simple_calculators: Calculator,
   simple_draw_tools: Dices,
