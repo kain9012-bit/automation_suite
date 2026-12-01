@@ -214,6 +214,7 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--brand); }
   background: none; border: 0; border-radius: 4px; padding: 8px 12px;
 }
 .menu__list button:hover, .menu__list button:focus-visible { background: var(--brand-soft); color: var(--brand); outline: none; }
+.menu__note { width: 250px; margin: 4px 0 0; padding: 8px 12px 4px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--muted); }
 @media print { .menu { display: none; } }
 
 /* ===== 미리보기 ===== */
@@ -612,6 +613,7 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--brand); }
               <li><button type="button" role="menuitem" data-exp="hwpx">한글 파일 (.hwpx)</button></li>
               <li><button type="button" role="menuitem" data-exp="pdf">PDF 파일 (.pdf)</button></li>
               <li><button type="button" role="menuitem" data-exp="pptx">파워포인트 파일 (.pptx)</button></li>
+              <li class="menu__note" role="none">한글·파워포인트 파일에는 글꼴이 들어가지 않아, 받는 PC에 같은 글꼴(기본: 지마켓산스)이 없으면 다른 글꼴로 보입니다. 모양 그대로 보내려면 PDF나 그림으로 저장하세요.</li>
             </ul>
           </div>
           <div class="menu" id="imgMenu">
