@@ -2788,12 +2788,20 @@ var DEFAULT_BGS = [
   }
 
   /* 인쇄 · PDF 저장 (브라우저 인쇄 창 사용, 파일명은 문서 제목을 따름) */
+  /* PDF로 저장할 때 파일 이름은 문서 제목을 따른다. 앱(JB업무ON) 안에서는 바깥 앱 화면의 제목이 쓰이므로
+     회의 명패·측면 표지처럼 바깥 제목도 잠깐 함께 바꾼다 */
   function printSheet(asPdf) {
-    var old = document.title;
-    var name = el.title.value.trim() || '행사안내판';
-    document.title = name + '_' + el.paper.value;
-    var restore = function () { document.title = old; window.removeEventListener('afterprint', restore); };
-    window.addEventListener('afterprint', restore);
+    var name = fileBase();
+    var saved = [];
+    [window, window.parent].forEach(function (w) {
+      try {
+        if (w && w.document && saved.every(function (x) { return x[0] !== w.document; })) { saved.push([w.document, w.document.title]); w.document.title = name; }
+      } catch (e) { /* 다른 출처면 건너뛴다 */ }
+    });
+    var done = false;
+    var restore = function () { if (done) return; done = true; saved.forEach(function (x) { x[0].title = x[1]; }); };
+    window.addEventListener('afterprint', restore, { once: true });
+    setTimeout(restore, 60000);
     if (asPdf) alert('인쇄 창에서 대상(프린터)을 「PDF로 저장」으로 선택한 뒤 저장하세요.\n여백: 없음, 배율: 100%');
     window.print();
   }
