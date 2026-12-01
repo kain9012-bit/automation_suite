@@ -22,6 +22,16 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.5.8",
+    added: [],
+    changed: [
+      {
+        tool: "행사 안내판",
+        items: ["도구 목록 카드의 설명이 길어 세 줄째가 잘리던 것을 두 줄 안으로 줄임"],
+      },
+    ],
+  },
+  {
     version: "1.5.7",
     added: [
       {
