@@ -45,6 +45,15 @@ doc2mark 는 MIT License 에 따라 배포됩니다.
 
 - 소스코드      : https://github.com/luisleo526/doc2mark
 
+한글 오토메이션 보안 모듈
+------------------------
+한글을 쓰는 도구가 파일을 열고 저장할 때 한글의 '파일 접근 허용' 확인 창이 뜨지 않도록,
+한글과컴퓨터가 개발자센터에 공개한 보안 모듈(FilePathCheckerModule.dll)을 고치지 않고 함께 배포하고
+사용자 레지스트리(HKCU\Software\HNC\HwpAutomation\Modules)에 등록합니다.
+파일은 pyhwpx 1.7.2(MIT) 패키지에 들어 있는 것을 사용했습니다(출처·확인값: tools/_vendor/LICENSES/hancom-security-module.txt).
+
+- 원본          : https://github.com/hancom-io/devcenter-archive (hwp-automation/보안모듈(Automation).zip)
+
 HWPX 용량 줄이기 도우미
 ------------------------
 한글 용량 압축 기능은 'HWPX 용량 줄이기 도우미 v1.0'의 처리 구조(처리 전 검사, 줄일 그림 고르기,

@@ -1,0 +1,11 @@
+FilePathCheckerModule.dll — 한글 오토메이션 보안 모듈
+
+용도: 한글(HWPFrame.HwpObject)로 파일을 열고 저장할 때 한글이 '파일 접근을 허용할까요' 창을
+      띄우지 않도록, 사용자 레지스트리(HKCU\Software\HNC\HwpAutomation\Modules, 값 이름
+      FilePathCheckerModule)에 이 파일 경로를 적는다(bridge/hwp_security.py).
+원본: 한글과컴퓨터 개발자센터 자료 저장소 https://github.com/hancom-io/devcenter-archive
+      hwp-automation/보안모듈(Automation).zip
+가져온 곳: pyhwpx 1.7.2 (MIT, https://martiniifun.github.io/pyhwpx/) 패키지의 FilePathCheckerModule.dll.
+      hwpapi 3.0.0 (MIT) 패키지의 FilePathCheckerModuleExample.dll 과 같은 파일이다.
+      크기 217,229바이트, MD5 05c9817a55b178f83b65664958fdbb52 (32비트 PE, 서명·버전 정보 없음)
+라이선스: 한컴 저장소에 라이선스 표기가 없다(2026-12-02 확인). 고치지 않고 그대로 넣었다.

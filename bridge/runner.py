@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 from extra_tools import EXTRA_HANDLERS, FileCancel, emit_progress, time_stamp, unique_path
+import hwp_security
 
 # Windows 기본 코드페이지로 나가면 한글 메시지가 앱에서 깨진다.
 for _stream in (sys.stdout, sys.stderr):
@@ -964,6 +965,9 @@ def main() -> int:
             raise ValueError(
                 "이 도구의 Tauri 통합 실행기는 아직 연결되지 않았습니다."
             )
+        if args.tool.split("__")[0] in hwp_security.HWP_TOOLS:
+            # 한글이 파일마다 '파일 접근을 허용할까요'를 묻지 않게 보안 모듈을 등록해 둔다(1.5.8, 실패해도 계속).
+            hwp_security.ensure_registered(TOOLS_ROOT)
         result = handler(payload)
         print(json.dumps(_plain(result), ensure_ascii=False))
         return 0
