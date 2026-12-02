@@ -1,0 +1,13 @@
+{
+  "id": "hwp_form_fill",
+  "name": "한글 양식 채우기",
+  "top_tab": "PDF·문서",
+  "type": "internal_python",
+  "entry": "",
+  "icon": "",
+  "description": "엑셀 자료로 한글 양식을 채워 한 파일 또는 줄마다 한글·PDF로 만듭니다.",
+  "order": 35,
+  "enabled": true,
+  "version": "1.0.0",
+  "keywords": ["메일머지", "메일 머지", "양식 채우기", "일괄 생성", "명단", "상장", "임명장", "위촉장", "수료증", "안내문", "hwp", "hwpx", "엑셀"]
+}

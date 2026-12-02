@@ -20,6 +20,7 @@ import { ExcelSplitPanel } from "./components/ExcelSplitPanel";
 import { PdfOrganizerPanel } from "./components/PdfOrganizerPanel";
 import { ExcelMergePanel } from "./components/ExcelMergePanel";
 import { DocumentPrivacyMaskerPanel } from "./components/DocumentPrivacyMaskerPanel";
+import { HwpFormFillPanel } from "./components/HwpFormFillPanel";
 import { DocSearchView } from "./components/DocSearchView";
 import { PcInfoView } from "./components/PcInfoView";
 import { ClipHistoryView } from "./components/ClipHistoryView";
@@ -280,6 +281,10 @@ export default function App() {
       // 문서 개인정보 마스킹: 찾은 곳을 사람이 확인한 뒤 가린 사본을 만드는 전용 화면.
       if (view.tool.id === "document_privacy_masker") {
         return <DocumentPrivacyMaskerPanel key={`${view.tool.id}-${toolResetKey}`} tool={view.tool} onReset={resetTool} />;
+      }
+      // 한글 양식 채우기: 양식·자료·항목 짝을 차례로 정하고, 열어 둔 한글에 항목을 넣는 전용 화면.
+      if (view.tool.id === "hwp_form_fill") {
+        return <HwpFormFillPanel key={`${view.tool.id}-${toolResetKey}`} tool={view.tool} onReset={resetTool} />;
       }
       if (view.tool.id === "pdf_page_organizer") {
         return <PdfOrganizerPanel key={`${view.tool.id}-${toolResetKey}`} tool={view.tool} onReset={resetTool} />;

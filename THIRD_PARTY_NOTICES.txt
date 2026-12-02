@@ -36,6 +36,15 @@ rhwp
 
 - 소스코드      : https://github.com/edwardkim/rhwp
 
+doc2mark (엑셀 표시 형식)
+-------------------------
+한글 양식 채우기는 엑셀 칸을 엑셀에 보이는 모양(날짜·쉼표·%)대로 읽을 때 doc2mark 0.7.3 의
+utils/number_format.py 를 고치지 않고 그대로 사용합니다(파일 이름만 hff_number_format.py 로 바꿈).
+doc2mark 는 MIT License 에 따라 배포됩니다.
+(Copyright (c) 2025 HaoLiangWen, 전문: tools/hwp_form_fill/LICENSE-doc2mark.txt)
+
+- 소스코드      : https://github.com/luisleo526/doc2mark
+
 HWPX 용량 줄이기 도우미
 ------------------------
 한글 용량 압축 기능은 'HWPX 용량 줄이기 도우미 v1.0'의 처리 구조(처리 전 검사, 줄일 그림 고르기,

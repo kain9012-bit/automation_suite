@@ -554,6 +554,32 @@ def page_document_privacy_masker(payload: dict[str, Any]) -> dict[str, Any]:
     return service.app_page(payload)
 
 
+# 한글 양식 채우기(1.5.8): 화면과 주고받는 모양은 도구 폴더(hwp_form_fill_service 의 app_*)가 정한다.
+def run_hwp_form_fill(payload: dict[str, Any]) -> dict[str, Any]:
+    service = _module("hwp_form_fill", "hwp_form_fill_service")
+    return service.app_generate(payload, progress=emit_progress, cancel=FileCancel().is_set)
+
+
+def data_hwp_form_fill(payload: dict[str, Any]) -> dict[str, Any]:
+    service = _module("hwp_form_fill", "hwp_form_fill_service")
+    return service.app_data(payload)
+
+
+def fields_hwp_form_fill(payload: dict[str, Any]) -> dict[str, Any]:
+    service = _module("hwp_form_fill", "hwp_form_fill_service")
+    return service.app_fields(payload, progress=emit_progress)
+
+
+def current_hwp_form_fill(payload: dict[str, Any]) -> dict[str, Any]:
+    service = _module("hwp_form_fill", "hwp_form_fill_service")
+    return service.app_current(payload)
+
+
+def insert_hwp_form_fill(payload: dict[str, Any]) -> dict[str, Any]:
+    service = _module("hwp_form_fill", "hwp_form_fill_service")
+    return service.app_insert(payload)
+
+
 # 한글 용량 압축: hwp·hwpx 안의 그림을 줄여 hwpx 로 저장한다.
 # 방식: basic(기본 줄이기, 목표 용량 없음) · each(파일마다 목표 용량 이하) · total(전체 합계를 목표 용량 이하)
 def run_hwp_compress(payload: dict[str, Any]) -> dict[str, Any]:
@@ -687,4 +713,9 @@ EXTRA_HANDLERS = {
     "homepage_post_collector": run_homepage_collector,
     "homepage_post_collector__probe": probe_homepage_board,
     "hwp_compress": run_hwp_compress,
+    "hwp_form_fill": run_hwp_form_fill,
+    "hwp_form_fill__data": data_hwp_form_fill,
+    "hwp_form_fill__fields": fields_hwp_form_fill,
+    "hwp_form_fill__current": current_hwp_form_fill,
+    "hwp_form_fill__insert": insert_hwp_form_fill,
 }

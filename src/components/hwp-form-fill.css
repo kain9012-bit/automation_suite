@@ -1,0 +1,185 @@
+/* 한글 양식 채우기(1.5.8). 카드·버튼·미리보기 표는 다른 도구와 같은 클래스를 쓰고 내부 배치만 더한다. */
+.hff-card {
+  display: grid;
+  gap: 12px;
+}
+
+.hff-card.is-dropping .hff-box {
+  border-color: var(--accent);
+}
+
+.hff-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.hff-hint svg {
+  margin: 0 2px;
+  vertical-align: -1px;
+}
+
+/* 1. 양식·자료 상자 두 개 */
+.hff-boxes {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.hff-box {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 18px 14px;
+  border: 1.5px dashed var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  text-align: center;
+}
+
+.hff-box:hover {
+  border-color: var(--accent);
+}
+
+.hff-box strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hff-box span {
+  font-size: 12px;
+}
+
+.hff-box.is-filled {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.hff-sheet {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hff-sheet select,
+.hff-map-row select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* 2. 자료 표 머리 = 항목 넣기 단추 */
+.hff-table thead th {
+  padding: 4px;
+}
+
+.hff-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hff-col:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.hff-col.is-used {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.hff-col:disabled {
+  opacity: 0.55;
+}
+
+.hff-map {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--error);
+  border-radius: 10px;
+}
+
+.hff-warn {
+  color: var(--error);
+  font-size: 12px;
+}
+
+.hff-map-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) 18px minmax(140px, 240px);
+  align-items: center;
+  gap: 8px;
+}
+
+.hff-map-row code {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hff-map-row > span {
+  color: var(--muted);
+  text-align: center;
+}
+
+.hff-map-row.is-missing select {
+  border-color: var(--error);
+}
+
+/* 3. 만들기 */
+.hff .split-mode strong input {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.hff-more {
+  display: grid;
+  gap: 10px;
+}
+
+.hff-more summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.hff-more[open] summary {
+  margin-bottom: 8px;
+}
+
+.hff-more .split-output + .split-output {
+  margin-top: 8px;
+}
+
+.hff-run {
+  margin-top: 2px;
+}
