@@ -346,6 +346,12 @@ input[type=range] { width: 100%; padding: 0; accent-color: var(--brand); }
     box-shadow: none; page-break-after: avoid; break-inside: avoid;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
+  /* 프린터는 용지 가장자리 몇 mm를 인쇄하지 못하므로, 테두리가 있으면 안내판 전체를 같은 비율로 줄여 위아래 6mm 안쪽에 놓음 */
+  .sheet.has-border {
+    width: calc(var(--pw) * 1mm * (var(--ph) - 12) / var(--ph));
+    height: calc((var(--ph) - 12) * 1mm);
+    margin: 6mm auto 0;
+  }
 }
 </style>
 <style>
