@@ -41,7 +41,6 @@ import {
   Scissors,
   Sparkles,
   Split,
-  Stamp,
   Table2,
   TrendingUp,
   Users,
@@ -79,7 +78,6 @@ export const TOOL_ICONS: Record<string, LucideIcon> = {
   // PDF·문서
   multi_format_pdf_combiner: Combine,
   hwp_collector: Layers,
-  hwp_form_fill: Stamp,
   hwp_to_pdf_converter: FileOutput,
   hwp_to_hwpx_converter: ArrowRightLeft,
   pdf_compress: Minimize2,

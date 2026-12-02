@@ -134,14 +134,6 @@ const PANEL_TEXTS: Record<string, PanelText> = {
 };
 
 const CUSTOM_STEPS: Record<string, GuideStep[]> = {
-  hwp_form_fill: [
-    { target: "hff-inputs", title: "양식과 자료 넣기", body: "양식은 지금 한글에서 열어 둔 문서를 저절로 씀(한글에서 다른 문서로 바꾸면 따라감)\n엑셀 자료는 상자를 눌러 고르거나 끌어다 놓기, 엑셀에서 범위를 복사해 이 화면에서 Ctrl+V 해도 됨" },
-    { target: "hff-insert", title: "양식에 항목 넣기", body: "한글에서 넣을 자리를 누른 뒤 자료 표의 항목 이름 누르기 → 그 자리에 {{항목}}\n한글에서 {{학교명}}처럼 직접 쳐도 됨, 한글에서 돌아오면 저절로 다시 읽음" },
-    { target: "hff-mapping", title: "짝 고르기", body: "자료에 같은 이름이 없는 양식 항목만 표시\n넣을 자료 항목 또는 빈칸 고르기" },
-    { target: "hff-output", title: "만들기", body: "기본은 한 파일에 여러 장(한글 메일 머지처럼)\n줄마다 한글·PDF도 가능, 저장 위치·파일 이름은 펼쳐서 바꾸기" },
-    { target: "hff-run", title: "실행", body: "‘N건 만들기’ → 보이지 않는 한글로 채워 저장\n한글에서 고치고 저장하지 않은 양식은 먼저 저장" },
-    { target: "hff-log", title: "작업 기록", body: "진행 상황과 결과 표시\n끝나면 ‘결과 폴더 열기’ 버튼 표시" },
-  ],
   document_privacy_masker: [
     { target: "mask-files", title: "가릴 문서", body: "한글·PDF 문서 넣기 → 개인정보로 보이는 곳을 찾아 아래에 표시\n곳마다 가릴지 선택, 빠진 것은 직접 추가" },
     { target: "mask-output", title: "저장 폴더와 확인", body: "가린 사본 저장 폴더 지정(비우면 원본 폴더)\n파일을 넣으면 나오는 확인 칸에 표시해야 실행 가능" },
