@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 
 export type TutorialDestination = {
   /** 이 단계를 보여 줄 화면 */
-  view: "home" | "docsearch" | "settings";
+  view: "home" | "docsearch" | "cliphist" | "pcinfo" | "settings";
 };
 
 type TutorialStep = TutorialDestination & {
@@ -72,6 +72,18 @@ const STEPS: TutorialStep[] = [
     selector: '[data-tour="docsearch"]',
     title: "문서 검색",
     body: "내 PC의 한글·PDF·워드 등 문서를 파일 이름과 내용으로 찾습니다. 처음에는 찾을 폴더와 내용까지 찾을 문서 종류를 고르며, 고르기 전에는 아무 파일도 읽지 않습니다. 색인은 PC 안에만 저장됩니다.",
+  },
+  {
+    view: "cliphist",
+    selector: '[data-tour="cliphist"]',
+    title: "클립보드 기록",
+    body: "JB업무ON이 켜져 있는 동안 복사한 글·표·그림·파일을 50개까지 남깁니다. 기록을 다시 복사하면 처음 형식 그대로 붙여 넣을 수 있습니다(엑셀·한글 표 서식 유지). 자주 쓰는 것은 고정(20개까지)해 두고, 찾기와 종류별 거르기로 찾습니다. 기록은 이 PC 안에만 저장됩니다.",
+  },
+  {
+    view: "pcinfo",
+    selector: '[data-tour="pcinfo"]',
+    title: "PC 정보",
+    body: "이 컴퓨터의 제조사·모델명, Windows, CPU, 메모리, 디스크 남은 공간, 화면, IP·MAC 주소를 한 화면에 보여 줍니다. [전체 복사]로 문의 글에 붙여 넣을 수 있습니다. 화면을 열 때와 [다시 읽기]를 누를 때만 읽습니다.",
   },
   {
     view: "settings",

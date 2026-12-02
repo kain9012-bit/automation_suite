@@ -114,7 +114,7 @@ export function PcInfoView() {
   const pct = info ? memoryPercent(info) : null;
 
   return (
-    <div className="pcinfo-view content-column">
+    <div className="pcinfo-view content-column" data-tour="pcinfo">
       <div className="page-intro pcinfo-intro">
         <div>
           <span className="eyebrow">PC 정보</span>

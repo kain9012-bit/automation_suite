@@ -300,7 +300,7 @@ export function ClipHistoryView() {
   const maxPinned = list?.maxPinned ?? 20;
 
   return (
-    <div className="clip-view">
+    <div className="clip-view" data-tour="cliphist">
       <div className="page-intro clip-intro">
         <div>
           <span className="eyebrow">클립보드 기록</span>
