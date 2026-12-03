@@ -178,3 +178,20 @@ powershell -ExecutionPolicy Bypass -File .\scripts\print_board_marker.ps1 `
   60MB라 느린 망에서는 답답할 수 있다. 필요해지면 조각내 받으며 이벤트를 올린다
 - 게시판 경로가 자리 잡으면 `tauri-plugin-updater`와 GitHub endpoint 설정을 뺀다
 - 표식을 여러 앱이 함께 쓰는 만큼, tk 도구의 `id`(`JBEDT-0003`)와 겹치지 않게 둔다
+
+## 1.5.9: 홈페이지 첨부의 1회용 token
+
+2026-12 홈페이지가 첨부 내려받기를 바꿨다. `download.jbe` 주소는 글을 열 때마다 새로 붙는
+1회용 `token`과, 그 글을 연 접속의 쿠키(JSESSIONID)가 같이 있어야 파일을 준다. 아니면
+"다운로드 시간이 초과되었거나 현페이지는 다운로드 1번만 유효합니다" 안내 화면(HTML)을 준다.
+
+1.5.8까지는 확인과 받기를 다른 접속으로, 다른 때에 해서 받지 못한다. 1.5.9부터 받기 직전에
+첨부가 달린 글을 다시 열고(첨부 주소의 boardId·menuCd·dataSid로 글 주소를 만듦), 같은 파일 번호
+(fileSid)의 첨부 링크(없으면 하나뿐인 ZIP)를 그 접속의 쿠키로 바로 받는다(`src-tauri/src/board_fetch.rs`).
+표식 형식은 그대로다. 홈페이지가 아닌 주소는 예전처럼 바로 받는다.
+
+1.5.8 이하를 1.5.9로 올리는 한 번만은 홈페이지에서 받을 수 없으므로, 같은 ZIP을 GitHub 릴리스
+(태그 `dl-1.5.9`, `v`로 시작하지 않아 배포 워크플로가 돌지 않음)에 올리고 표식 주소를
+`https://github.com/.../releases/download/dl-1.5.9/<파일>.zip?download.jbe` 로 적는다.
+주소에 `download.jbe` 글자가 있어야 예전 앱이 그 주소에서 바로 받는다. 본청은 GitHub이 막혀 직접 설치해야 한다.
+그 다음 버전부터는 표식을 다시 홈페이지 첨부 주소로 적는다.

@@ -523,23 +523,11 @@ fn download_board_update_blocking(app: AppHandle, update: BoardUpdate) -> Result
         return Ok(target.to_string_lossy().to_string());
     }
 
-    // 전체 시간에는 제한을 두지 않는다. 느린 학교 망에서 100MB를 받다가 중간에
-    // 끊기면 안 된다. 대신 연결은 30초, 그 뒤로는 응답 머리와 읽기 한 번마다
-    // 90초를 기다린다(reqwest blocking 의 timeout 은 read 호출마다 새로 잰다).
-    // 그래서 데이터가 조금씩이라도 오면 계속 받고, 멈추면 90초 뒤 실패한다.
-    let client = reqwest::blocking::Client::builder()
-        .connect_timeout(Duration::from_secs(30))
-        .timeout(Duration::from_secs(90))
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) JBEduON")
-        .build()
-        .map_err(|error| format!("연결을 준비하지 못했습니다: {error}"))?;
-    let mut response = client
-        .get(update.download.trim())
-        .send()
-        .map_err(|error| format!("설치본을 받지 못했습니다: {error}"))?;
-    if !response.status().is_success() {
-        return Err(format!("설치본을 받지 못했습니다: {}", response.status()));
-    }
+    // 1.5.9: 교육청 홈페이지 첨부는 받기 직전에 글을 다시 열어 새 token과 그 접속의 쿠키로
+    // 받는다(홈페이지가 1회용 token·같은 접속을 요구하게 바뀜). 다른 주소는 바로 받는다.
+    // 시간 제한(연결 30초, 읽기 한 번마다 90초)은 board_fetch 에 있다.
+    let mut session = crate::board_fetch::Session::new()?;
+    let mut response = crate::board_fetch::open_installer(&mut session, &update.download)?;
 
     // 받은 ZIP은 메모리에 통째로 두지 않고 임시 파일에 바로 쓴다.
     // 임시 파일은 이 함수가 끝나면(실패해도) 지워진다.

@@ -1,3 +1,4 @@
+mod board_fetch;
 mod board_update;
 mod capture;
 mod clipboard_image;

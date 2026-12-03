@@ -22,6 +22,18 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.5.9",
+    added: [],
+    changed: [
+      {
+        tool: "공통",
+        items: [
+          "교육청 홈페이지 첨부 내려받기 방식이 바뀌어 자동 업데이트가 새 버전을 받지 못하던 것 해결(받기 직전에 배포 게시글을 열어 그 접속으로 바로 받음)",
+        ],
+      },
+    ],
+  },
+  {
     version: "1.5.8",
     added: [],
     changed: [
