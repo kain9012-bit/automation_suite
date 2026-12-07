@@ -24,6 +24,7 @@ HWP_TOOLS = {
     "hwp_to_hwpx_converter",
     "hwp_to_pdf_converter",
     "multi_format_pdf_combiner",
+    "pdf_to_hwpx_converter",
 }
 
 KEY = r"Software\HNC\HwpAutomation\Modules"

@@ -103,6 +103,13 @@ const PANEL_TEXTS: Record<string, PanelText> = {
     "tool-run": "‘작업 실행’ → 파일마다 PDF로 바꿔 하나로 합치기",
     "tool-log": "진행 상황과 결과 표시\n끝나면 ‘결과 폴더 열기’ 버튼 표시",
   },
+  pdf_to_hwpx_converter: {
+    "tool-input": "한글로 바꿀 PDF 파일이나 폴더 넣기",
+    "tool-options": "하위 폴더까지 찾을지, 변환 중 한글 창을 보일지 지정",
+    "tool-output": "저장 폴더 지정\n비워 두면 원본과 같은 폴더에 .hwpx로 저장(원본 PDF는 그대로)",
+    "tool-run": "‘작업 실행’ → 설치된 한글로 PDF를 열어 .hwpx로 저장",
+    "tool-log": "진행 상황과 결과 표시\n끝나면 ‘결과 폴더 열기’ 버튼 표시",
+  },
   pdf_compress: {
     "tool-input": "용량을 줄일 PDF 선택\n파일마다 크기 표시",
     "tool-options": "목표 방식과 ‘목표 용량(MB)’ 지정\n사진 위주로 줄여서 글자 위주 파일은 많이 줄지 않음",

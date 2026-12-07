@@ -1,6 +1,32 @@
 import type { ToolUiSchema } from "./toolSchemas";
 
 export const extraToolSchemas: Record<string, Partial<ToolUiSchema>> = {
+  // PDF→한글 변환(1.6.1): 설치된 한글로 PDF 를 열어 원본 옆(또는 저장 폴더)에 '이름.hwpx'. 원본 PDF 는 그대로 둔다.
+  pdf_to_hwpx_converter: {
+    inputMode: "both",
+    inputLabel: "한글로 바꿀 PDF 파일이나 폴더를 선택하세요",
+    multiple: true,
+    extensions: ["pdf"],
+    cancellable: true,
+    resultPopup: true,
+    outputMode: "folder",
+    outputLabel: "저장 폴더",
+    outputPlaceholder: "비워 두면 원본 PDF와 같은 폴더에 저장합니다.",
+    fields: [
+      {
+        key: "recursive",
+        label: "폴더를 넣으면 하위 폴더까지 찾기",
+        type: "checkbox",
+        defaultValue: true,
+      },
+      {
+        key: "visible",
+        label: "한글 프로그램 처리 화면 표시",
+        type: "checkbox",
+        defaultValue: false,
+      },
+    ],
+  },
   hwp_compress: {
     inputLabel: "용량을 줄일 한글 파일(hwp·hwpx)을 선택하세요",
     multiple: true,

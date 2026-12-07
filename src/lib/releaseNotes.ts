@@ -22,6 +22,20 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.6.1",
+    added: [
+      {
+        tool: "PDF→한글 변환 (PDF·문서)",
+        items: [
+          "PDF를 설치된 한글 프로그램으로 열어 고칠 수 있는 한글 파일(.hwpx)로 일괄 저장",
+          "파일 여러 개나 폴더를 넣으면 한 번에 변환. 원본 옆(또는 고른 폴더)에 같은 이름으로 저장하고 원본 PDF는 그대로 둠",
+          "파일마다 뜨던 'PDF를 편집 가능한 문서로 변환' 확인 창 없이 변환",
+        ],
+      },
+    ],
+    changed: [],
+  },
+  {
     version: "1.6.0",
     added: [],
     changed: [

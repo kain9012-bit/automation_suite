@@ -673,6 +673,66 @@ def _hwp_compress_popup(group: dict[str, Any]) -> dict[str, str]:
             "message": head + body + "\n\n결과 파일을 열어 글·표·그림이 제대로 보이는지 확인해 주세요."}
 
 
+# PDF→한글 변환(1.6.1): 설치된 한글로 PDF 를 열어 HWPX 로 저장한다. 원본 PDF 는 그대로 둔다.
+def run_pdf_to_hwpx(payload: dict[str, Any]) -> dict[str, Any]:
+    recursive = bool(payload.get("recursive", True))
+    inputs: list[Path] = []
+    for path in _paths(payload):
+        if path.is_dir():
+            pattern = "**/*" if recursive else "*"
+            inputs.extend(p for p in sorted(path.glob(pattern)) if p.is_file() and p.suffix.lower() == ".pdf")
+        elif path.suffix.lower() == ".pdf":
+            inputs.append(path)
+    if not inputs:
+        raise ValueError("변환할 PDF 파일을 찾지 못했습니다.")
+    raw_output = str(payload.get("output") or "").strip()
+    folder = Path(raw_output).expanduser().resolve() if raw_output else None
+    if folder is not None:
+        folder.mkdir(parents=True, exist_ok=True)
+    service = _module("pdf_to_hwpx_converter", "pdf_to_hwpx_converter_service")
+    result = service.convert_pdfs_to_hwpx(
+        inputs,
+        folder=folder,
+        visible=bool(payload.get("visible", False)),
+        log=emit_progress,
+        cancel=FileCancel().is_set,
+    )
+    done = [item for item in result.results if item.success]
+    failed = [{"name": item.source_path.name, "error": item.error} for item in result.results if not item.success]
+    no_text = [item.source_path.name for item in done if item.no_text]
+    if not done and failed and not result.stopped:
+        raise RuntimeError(
+            "PDF를 한글로 바꾸지 못했습니다.\n" + "".join(f"\n· {item['name']}: {item['error']}" for item in failed)
+        )
+    output = str(folder or (done[0].output_path.parent if done else inputs[0].parent))
+    message = f"PDF {len(done)}개를 한글(HWPX)로 바꿨습니다."
+    if failed:
+        message += f" {len(failed)}개는 바꾸지 못했습니다."
+    if result.stopped:
+        message = "중지했습니다. " + message
+    lines = []
+    if result.renamed_count:
+        lines.append(f"같은 이름이 있어 번호를 붙여 저장: {result.renamed_count}개")
+    if no_text:
+        lines.append("글자를 읽지 못한 채 저장한 파일(한글로 열어 확인해 주세요)" + "".join(f"\n· {name}" for name in no_text))
+    if failed:
+        lines.append("바꾸지 못한 파일" + "".join(f"\n· {item['name']}: {item['error']}" for item in failed))
+    lines.append("결과 파일을 열어 내용이 제대로 보이는지 확인해 주세요.")
+    warn = bool(failed or no_text or result.stopped)
+    return {
+        "ok": True,
+        "message": message,
+        "output": output,
+        "failed": failed,
+        "stopped": result.stopped,
+        "popup": {
+            "level": "warning" if warn else "success",
+            "title": "일부 파일만 바꿨습니다" if failed or result.stopped else ("확인이 필요한 파일이 있습니다" if no_text else "한글로 바꿨습니다"),
+            "message": message + f"\n저장 위치: {output}\n\n" + "\n\n".join(lines),
+        },
+    }
+
+
 EXTRA_HANDLERS = {
     "certificate_pdf_renamer": run_certificate_renamer,
     "certificate_pdf_splitter": run_certificate_splitter,
@@ -687,4 +747,5 @@ EXTRA_HANDLERS = {
     "homepage_post_collector": run_homepage_collector,
     "homepage_post_collector__probe": probe_homepage_board,
     "hwp_compress": run_hwp_compress,
+    "pdf_to_hwpx_converter": run_pdf_to_hwpx,
 }

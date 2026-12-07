@@ -1,0 +1,13 @@
+{
+  "id": "pdf_to_hwpx_converter",
+  "name": "PDF→한글 변환",
+  "top_tab": "PDF·문서",
+  "type": "internal_python",
+  "entry": "",
+  "icon": "",
+  "description": "PDF를 설치된 한글 프로그램으로 열어 고칠 수 있는 한글(HWPX)로 일괄 저장합니다.",
+  "order": 46,
+  "enabled": true,
+  "version": "1.0.0",
+  "keywords": ["PDF", "한글", "HWPX", "hwp", "변환", "PDF 한글", "PDF 편집", "문서"]
+}
