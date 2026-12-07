@@ -187,6 +187,26 @@ def main() -> int:
         body = hwpx_text(Path(r["output"]))
         check(r["ok"] and "김민수" not in body and "*** * 2인" in body, "이름과 '외'가 모두 가려짐")
 
+        print("\n[직접 추가 1.6.0] 와일드카드·정규식, 항목별 찾은 수, 잘못된 정규식")
+        terms = [
+            {"text": "행정지원과", "kind": "CUSTOM", "mode": "text"},
+            {"text": "주??", "kind": "CUSTOM", "mode": "wildcard"},
+            {"text": r"인북로 \d+", "kind": "CUSTOM", "mode": "regex"},
+            {"text": "[가-", "kind": "CUSTOM", "mode": "regex"},
+        ]
+        info = svc.app_analyze({"path": str(hwpx), "extra_terms": terms})
+        counts = {c["text"]: c for c in info["term_counts"]}
+        check(counts["행정지원과"]["count"] == 1, f"글자 그대로 1곳: {counts['행정지원과']}")
+        check(counts["주??"]["count"] >= 1, f"와일드카드 '주??'(주무관): {counts['주??']}")
+        rx = counts[r"인북로 \d+"]
+        check(rx["count"] == 1, f"정규식 1곳: {rx}")
+        check(counts["[가-"]["error"].startswith("정규식이 올바르지 않습니다"), f"잘못된 정규식은 까닭: {counts['[가-']}")
+        texts = [it["text"] for it in info["items"]]
+        check("주무관" in texts and "행정지원과" in texts, f"와일드카드·글자로 찾은 것이 항목이 됨: {[t for t in texts if t in ('주무관', '행정지원과')]}")
+        r = svc.app_apply({"confirmed": True, "files": [entry(info, extra_terms=terms)]})
+        body = hwpx_text(Path(r["output"]))
+        check(r["ok"] and "주무관" not in body and "행정지원과" not in body, "와일드카드·글자로 찾은 것이 사본에서 사라짐")
+
         print("\n[옛 한글 hwp] 한글로 hwpx 임시 사본을 만들어 읽고, 사본은 hwpx 로 저장")
         import dpm_hancom
         real_convert = dpm_hancom.convert_to_hwpx

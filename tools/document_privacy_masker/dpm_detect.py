@@ -209,7 +209,14 @@ _TITLES = (
     "장학사", "장학관", "연구사", "연구관", "교육연구사", "교육연구관", "사서", "영양사", "조리사",
     "조리실무사", "간호사", "행정실장", "실무사", "주임", "대리", "과장", "팀장", "국장", "실장",
     "부장", "차장", "계장", "위원장", "위원", "대표", "이사", "기자", "의원", "변호사", "학생",
-    "학부모", "어머니", "아버지", "씨", "님", "군", "양",
+    "학부모", "어머니", "아버지",
+    # 1.6.0: 교육공무직·현업 직종 등(직위가 이름 앞에 올 때도 쓴다)
+    "운전원", "조리원", "당직원", "경비원", "미화원", "환경미화원", "시설관리원", "시설주무관", "교육공무직",
+    "교무행정사", "교무행정지원사", "행정실무사", "교무실무사", "과학실무사", "전산실무사", "특수교육실무사",
+    "돌봄전담사", "사무원", "운전기사", "배움터지킴이", "사회복무요원", "상담사", "상담교사", "보건교사",
+    "영양교사", "사서교사", "특수교사", "수석교사", "원어민교사", "부교육감", "부의장", "의장", "부회장", "회장",
+    "간사", "담임교사", "부장교사",
+    "씨", "님", "군", "양",
 )
 _TITLE_RE = re.compile(r"\s?(?:" + "|".join(sorted(_TITLES, key=len, reverse=True)) + r")(?![가-힣])")
 
@@ -547,7 +554,7 @@ def _rule_name_list(text: str, findings: list[Finding]) -> list[Finding]:
     """'권도윤(權度潤), 황보선영, 제갈민' 처럼 이미 찾은 이름에 쉼표로 이어진 이름들."""
     out = []
     persons = [f for f in findings if f.kind == "PERSON" and f.confidence >= 0.8]
-    item = re.compile(rf"\s*[,·、]\s*({_HANGUL_NAME})(?:\s?\([^()\n]{{1,6}}\))?")
+    item = re.compile(rf"(?:\s?\([^()\n]{{1,8}}\))?\s*[,·、]\s*({_HANGUL_NAME})(?:\s?\([^()\n]{{1,6}}\))?")
     for f in persons:
         pos = f.end
         while True:
@@ -575,6 +582,81 @@ def _rule_same_name(text: str, findings: list[Finding]) -> list[Finding]:
             if prev and re.match(r"[가-힣]", prev):
                 continue
             out.append(Finding("PERSON", m.start(), m.end(), name, 0.8, ["같은 글에서 이름으로 찾은 낱말"]))
+    return out
+
+
+# ---------------------------------------------------------------- 3) 자리로 찾는 이름(1.6.0)
+# 직위·머리글 목록만으로는 끝이 없어서, 문서 구조로도 찾는다.
+#   - 이미 찾은 연락처·주민번호·이메일·계좌 바로 앞의 이름 모양: '박지훈, 010-…', '김영수(010-…)'
+#   - 직위 바로 뒤의 이름 모양: '주무관 한소을', '장학사 오세린이'(조사는 뗀다)
+
+_ANCHOR_KINDS = frozenset({"MOBILE", "PHONE", "RRN", "FRN", "EMAIL", "ACCOUNT"})
+_BEFORE_ANCHOR_RE = re.compile(
+    r"(?<![가-힣])([가-힣]{2,4})[ \t]*[(,:/·]?[ \t]*(?:☎|☏|[Tt][Ee][Ll]\.?|H\.?P\.?)?[ \t]*$"
+)
+# 이름 뒤에 붙는 조사(긴 것부터). '남궁민수에게' → '남궁민수'
+_NAME_PARTICLES = (
+    "에게서", "에게", "께서", "한테", "으로", "이가", "이는", "이를", "이와", "이의", "이도", "이랑",
+    "께", "로", "은", "는", "이", "가", "을", "를", "의", "와", "과", "도", "님", "씨", "랑",
+)
+_TITLE_FIRST = tuple(sorted((t for t in _TITLES if len(t) >= 2 and t not in {"선생님"}), key=len, reverse=True))
+_TITLE_BEFORE_RE = re.compile(
+    r"(?<![가-힣])[가-힣]*?(?:" + "|".join(_TITLE_FIRST) + r")[ \t]+([가-힣]{2,7})(?![가-힣])"
+)
+
+
+# 자리로 찾는 규칙에서만 쓴다. 이름 끝에는 거의 오지 않고 모임·부서·물건 이름 끝에 오는 글자.
+_PLACE_TAILS = frozenset("회팀과실청단처법료표품물액책업률등")
+
+
+def _name_tail_ok(name: str) -> bool:
+    return name[-1] not in _PLACE_TAILS
+
+
+def _name_part(run: str) -> str | None:
+    """'오세린이' → '오세린'. 이름 모양이 아니면 None."""
+    # 조사를 떼면 흔한 낱말이 되는 것은 이름이 아니다('주무관 회의는' → '회의'+'는').
+    for particle in _NAME_PARTICLES:
+        if run.endswith(particle) and len(run) - len(particle) >= 2 and is_common_word(run[: -len(particle)]):
+            return None
+    if 2 <= len(run) <= 4 and not _odd_four(run) and _looks_like_name(run) and _name_tail_ok(run):
+        return run
+    for particle in _NAME_PARTICLES:
+        if run.endswith(particle):
+            base = run[: -len(particle)]
+            if 2 <= len(base) <= 4 and not _odd_four(base) and _looks_like_name(base) and _name_tail_ok(base):
+                return base
+    return None
+
+
+def _rule_person_near_pii(text: str, findings: list[Finding]) -> list[Finding]:
+    out = []
+    for a in findings:
+        if a.kind not in _ANCHOR_KINDS:
+            continue
+        line_start = text.rfind("\n", 0, a.start) + 1
+        m = _BEFORE_ANCHOR_RE.search(text[line_start:a.start])
+        if not m:
+            continue
+        token = m.group(1)
+        if _odd_four(token) or not _looks_like_name(token) or not _name_tail_ok(token):
+            continue
+        start = line_start + m.start(1)
+        out.append(Finding("PERSON", start, start + len(token), token, 0.85, [f"바로 뒤 {label_of(a.kind)}"]))
+    return out
+
+
+def _rule_title_before(text: str) -> list[Finding]:
+    out = []
+    for m in _TITLE_BEFORE_RE.finditer(text):
+        name = _name_part(m.group(1))
+        if not name:
+            continue
+        # 두 글자는 일반어('조리원 위생 교육')가 많아, 이름 뒤가 끊긴 경우(쉼표·괄호·줄끝)만 받는다.
+        if len(name) == 2 and not _WEAK_END_RE.match(text, m.start(1) + len(name)):
+            continue
+        title = m.group(0)[: m.start(1) - m.start()].strip()
+        out.append(Finding("PERSON", m.start(1), m.start(1) + len(name), name, 0.85, [f"'{title}' 뒤 이름"]))
     return out
 
 
@@ -622,8 +704,10 @@ def detect_text(text: str) -> list[Finding]:
     findings = _from_ko_pii(text)
     for rule in _RULES:
         findings += rule(text)
+    findings += _rule_title_before(text)
     _rule_hanja_extend(text, findings)
     _rule_address_extend(text, findings)
+    findings += _rule_person_near_pii(text, findings)
     findings += _rule_name_list(text, findings)
     findings += _rule_same_name(text, findings)
     result = _merge(findings)
@@ -637,7 +721,12 @@ def detect_text(text: str) -> list[Finding]:
 # 표 머리글(칸 이름) → 그 열 값의 종류. 띄어쓰기를 지우고 비교한다.
 _HEADER_KINDS = {
     "PERSON": ("성명", "이름", "성함", "본인성명", "대상자", "신청인", "예금주", "수령인", "보호자", "보호자성명",
-               "배우자", "배우자성명", "자녀", "자녀성명", "가족성명", "성명(한글)", "한글성명"),
+               "배우자", "배우자성명", "자녀", "자녀성명", "가족성명", "성명(한글)", "한글성명",
+               # 1.6.0 — 아래는 값이 이름 모양(성씨로 시작, 흔한 낱말 아님)일 때만 이름으로 본다(_WEAK_PERSON_HEADERS)
+               "민원인", "청구인", "신청자", "담당자", "담당", "담당교사", "담임", "담임교사", "대표자", "학생명",
+               "학생이름", "학생성명", "교사명", "교원명", "직원명", "참석자", "참가자", "수령자", "학부모", "학부모명",
+               "학부모성명", "보호자명", "강사명", "강사", "위원명", "위원", "작성자", "확인자", "응시자", "지원자",
+               "합격자", "추천인", "계약자", "임차인", "동행자", "출장자", "성명(대표자)"),
     "RRN": ("주민등록번호", "주민번호", "주민등록번호(외국인등록번호)"),
     "FRN": ("외국인등록번호",),
     "BIRTH": ("생년월일", "생일", "출생일"),
@@ -649,6 +738,14 @@ _HEADER_KINDS = {
     "EMPLOYEE_ID": ("사번", "직원번호", "개인번호"),
 }
 _HEADER_LOOKUP = {h.lower(): kind for kind, heads in _HEADER_KINDS.items() for h in heads}
+_WEAK_PERSON_HEADERS = frozenset({
+    "민원인", "청구인", "신청자", "담당자", "담당", "담당교사", "담임", "담임교사", "대표자", "학생명", "학생이름",
+    "학생성명", "교사명", "교원명", "직원명", "참석자", "참가자", "수령자", "학부모", "학부모명", "학부모성명",
+    "보호자명", "강사명", "강사", "위원명", "위원", "작성자", "확인자", "응시자", "지원자", "합격자", "추천인",
+    "계약자", "임차인", "동행자", "출장자", "성명(대표자)",
+})
+# 같은 행에 이것이 있으면 그 행의 이름 모양 칸을 이름으로 본다.
+_ROW_ANCHOR_KINDS = frozenset({"RRN", "FRN", "MOBILE", "EMAIL", "ACCOUNT"})
 _EMPTY_CELLS = {"", "-", "–", "—", "없음", "해당없음", "해당 없음", "무", "x", "X"}
 
 
@@ -664,10 +761,13 @@ def header_kind(cell: str) -> str | None:
     return _HEADER_LOOKUP.get(key)
 
 
-def _value_fits(kind: str, value: str) -> bool:
+def _value_fits(kind: str, value: str, head: str = "") -> bool:
     """표 머리글·항목명으로 정한 종류에 값 모양이 맞는지. '자녀 | 1일' 같은 규정 표를 거른다."""
     v = value.strip()
     digits = len(re.sub(r"\D", "", v))
+    if kind == "PERSON" and re.sub(r"\s+", "", head).lower().rstrip(":：") in _WEAK_PERSON_HEADERS:
+        base = re.sub(r"\s?\([^()]{1,8}\)$", "", v)
+        return bool(re.fullmatch(r"[가-힣]{2,4}", base)) and not _odd_four(base) and _looks_like_name(base)
     if kind == "PERSON":
         return bool(re.fullmatch(r"[가-힣]{2,5}(?:\s?\([^()]{1,8}\))?", v)) and v not in _NOT_NAMES \
             and not header_kind(v)
@@ -731,6 +831,7 @@ def detect_table(rows: list[list[Optional[str]]]) -> list[CellFinding]:
             found[key] = CellFinding(r, c, f)
 
     columns: dict[int, tuple[str, str]] = {}   # 열 번호 → (종류, 머리글)
+    row_columns: dict[int, dict[int, tuple[str, str]]] = {}
     for r, row in enumerate(rows):
         cells = [str(v or "") for v in row]
         present = [c for c, v in enumerate(row) if v is not None]
@@ -741,10 +842,18 @@ def detect_table(rows: list[list[Optional[str]]]) -> list[CellFinding]:
         header_hits = sum(1 for k in kinds if k)
         # 머리글 줄: 항목 칸이 둘 이상이고, 나머지 칸에 값(숫자·@·개인정보로 보이는 글)이 없는 줄.
         # '주소 | 군산시 대학로 558 | 이메일 | …' 같은 항목-값 짝 줄을 머리글로 오해하지 않게 한다.
-        is_header_row = header_hits >= 2 and not any(
+        no_values = not any(
             (not kinds[c]) and v.strip() and (re.search(r"[\d@]", v) or detect_text(v))
             for c, v in enumerate(cells)
         )
+        # 1.6.0: '번호 | 참가자 | 소속' 처럼 아는 머리글이 하나뿐인 첫 줄도, 바로 아래 칸이 그 항목 값이면 머리글로 본다.
+        # '성명 | 홍길동' 다음 줄이 '생년월일 | …' 같은 항목-값 짝 서식은 아래 칸이 항목 이름이라 머리글이 아니다.
+        single_header = False
+        if header_hits == 1 and r == 0 and len(rows) > 1 and len([v for v in cells if v.strip()]) >= 2:
+            hc = next(c for c, k in enumerate(kinds) if k)
+            below = str(rows[1][hc] or "").strip() if hc < len(rows[1]) else ""
+            single_header = bool(below) and not header_kind(below) and _value_fits(kinds[hc], below, cells[hc])
+        is_header_row = (header_hits >= 2 or single_header) and no_values
         if is_header_row:
             columns = {c: (k, cells[c].strip()) for c, k in enumerate(kinds) if k}
             continue
@@ -753,7 +862,7 @@ def detect_table(rows: list[list[Optional[str]]]) -> list[CellFinding]:
         for c, k in enumerate(kinds):
             if k and c + 1 < len(cells) and not header_kind(cells[c + 1]):
                 value = cells[c + 1].strip()
-                if value in _EMPTY_CELLS or not _value_fits(k, value):
+                if value in _EMPTY_CELLS or not _value_fits(k, value, cells[c]):
                     continue
                 kind = _cell_kind(k, value)
                 a, b = _trim_span(cells[c + 1])
@@ -765,7 +874,7 @@ def detect_table(rows: list[list[Optional[str]]]) -> list[CellFinding]:
             if full_width or c in pair_cols or c >= len(cells) or kinds[c]:
                 continue
             value = cells[c].strip()
-            if value in _EMPTY_CELLS or not _value_fits(k, value):
+            if value in _EMPTY_CELLS or not _value_fits(k, value, head):
                 continue
             kind = _cell_kind(k, value)
             a, b = _trim_span(cells[c])
@@ -779,4 +888,20 @@ def detect_table(rows: list[list[Optional[str]]]) -> list[CellFinding]:
                        for cf in found.values()):
                     continue
                 add(r, c, f)
+        row_columns[r] = dict(columns)
+
+    # 1.6.0: 주민번호·휴대전화·이메일·계좌가 있는 행의 이름 모양 칸(머리글을 몰라도).
+    # 두 글자 칸은 지명('진안')·일반어가 많아 세 글자 이상만 본다.
+    for r in sorted({cf.row for cf in found.values() if cf.finding.kind in _ROW_ANCHOR_KINDS}):
+        cols = row_columns.get(r, {})
+        for c, value in enumerate(rows[r]):
+            if value is None or any(cf.row == r and cf.col == c for cf in found.values()):
+                continue
+            if c in cols and cols[c][0] != "PERSON":
+                continue
+            v = str(value).strip()
+            if not re.fullmatch(r"[가-힣]{3,4}", v) or _odd_four(v) or not _looks_like_name(v) or not _name_tail_ok(v):
+                continue
+            a, b = _trim_span(str(value))
+            add(r, c, Finding("PERSON", a, b, str(value)[a:b], 0.85, ["같은 행에 연락처·주민번호 등"]))
     return sorted(found.values(), key=lambda cf: (cf.row, cf.col, cf.finding.start))

@@ -19,7 +19,9 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-from dpm_items import combine_terms, find_items, items_for_terms, leftover_check, plan_edits  # noqa: E402
+from dpm_items import (  # noqa: E402
+    TERM_MODES, combine_terms, find_items, items_for_terms, leftover_check, plan_edits, term_counts,
+)
 from dpm_kinds import ACTION_LABELS, KINDS, MASK_ALL  # noqa: E402
 from dpm_mask import masked_text  # noqa: E402
 # 한글·PDF 모듈도 여기서 불러 둔다. 설치본을 만들 때 사이드카 자체 점검(--selftest)이
@@ -162,6 +164,7 @@ def analyze_file(path: str | Path, extra_terms: Optional[list[dict]] = None) -> 
                          if work != path else []) + _warnings(doc),
             "pages": pages,
             "view": view,
+            "term_counts": term_counts(doc.units, doc.tables, extra_terms or []),
             "hwp_preview": hwp_preview,
             "scanned_pages": list(getattr(doc, "scanned_pages", [])),
             "kinds": {code: {"label": k.label, "fixed": k.fixed, "action": k.default_action} for code, k in KINDS.items()},
@@ -289,7 +292,9 @@ def _terms(value: Any) -> list[dict]:
     out = []
     for term in value or []:
         if isinstance(term, dict) and str(term.get("text") or "").strip():
-            out.append({"text": str(term["text"]).strip(), "kind": str(term.get("kind") or "CUSTOM")})
+            mode = str(term.get("mode") or "text")
+            out.append({"text": str(term["text"]).strip(), "kind": str(term.get("kind") or "CUSTOM"),
+                        "mode": mode if mode in TERM_MODES else "text"})
     return out
 
 

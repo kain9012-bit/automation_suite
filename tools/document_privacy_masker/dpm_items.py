@@ -189,27 +189,102 @@ def _merge_items(items: list[Item]) -> list[Item]:
     return sorted(kept, key=lambda i: (i.unit_id, str(i.keys[0])))
 
 
+# '직접 추가' 찾는 방식(1.6.0): 글자 그대로 / 와일드카드(? 글자 하나, * 글자 여러 개 — 한글·영문·숫자) / 정규식
+TERM_MODES = ("text", "wildcard", "regex")
+_TERM_MAX = 200          # 정규식 길이 한도
+_TERM_MIN_MATCH = 2      # 한 글자짜리로 걸린 것은 넣지 않는다(문서 곳곳을 가리는 사고 방지)
+_WORDISH = r"[가-힣A-Za-z0-9]"
+
+
+def term_pattern(text: str, mode: str = "text") -> "re.Pattern[str]":
+    """'직접 추가' 한 항목을 정규식으로. 잘못된 정규식이면 ValueError(사람이 읽을 말)."""
+    text = str(text or "").strip()
+    if mode == "regex":
+        if len(text) > _TERM_MAX:
+            raise ValueError(f"정규식이 너무 깁니다({_TERM_MAX}자까지).")
+        try:
+            return re.compile(text)
+        except re.error as error:
+            raise ValueError(f"정규식이 올바르지 않습니다: {error}") from None
+    if mode == "wildcard" and ("?" in text or "*" in text):
+        body = "".join(
+            _WORDISH if ch == "?" else _WORDISH + "*?" if ch == "*" else re.escape(ch) for ch in text
+        )
+        # '김??' 가 '김치찌개' 속 '김치찌'를 잡지 않게, 글자로 시작·끝나면 앞뒤가 끊긴 자리만 본다.
+        first, last = text[0], text[-1]
+        head = rf"(?<!{_WORDISH})" if first in "?*" or re.match(_WORDISH, first) else ""
+        tail = rf"(?!{_WORDISH})" if last in "?*" or re.match(_WORDISH, last) else ""
+        if last == "*":
+            body = body[: -len(_WORDISH + "*?")] + _WORDISH + "*"
+        return re.compile(head + body + tail)
+    return re.compile(re.escape(text))
+
+
+def _term_mode(term: dict) -> str:
+    mode = str(term.get("mode") or "text")
+    return mode if mode in TERM_MODES else "text"
+
+
 def items_for_terms(units: list[Unit], tables: list[TableGrid], terms: list[dict]) -> list[Item]:
-    """확인 화면에서 사용자가 '직접 추가'한 글자를 문서 전체에서 찾는다."""
+    """확인 화면에서 사용자가 '직접 추가'한 글자·패턴을 문서 전체에서 찾는다."""
     out: list[Item] = []
     all_units = list(units) + [c for t in tables for row in t.cells for c in row if c is not None]
     seen: set = set()
     for term in terms:
         value = str(term.get("text") or "").strip()
         kind = str(term.get("kind") or "CUSTOM")
-        if len(value) < 2:
+        mode = _term_mode(term)
+        if mode == "text" and len(value) < 2:
+            continue
+        try:
+            pattern = term_pattern(value, mode)
+        except ValueError:
             continue
         for unit in all_units:
-            for m in re.finditer(re.escape(value), unit.text):
+            for m in pattern.finditer(unit.text):
+                if m.end() - m.start() < _TERM_MIN_MATCH:
+                    continue
                 pos = list(unit.positions[m.start():m.end()])
                 key = tuple(p for p in pos if p is not None)
                 if not key or key in seen:
                     continue
                 seen.add(key)
-                out.append(Item(kind=kind if kind in KINDS else "CUSTOM", positions=pos, text=value,
-                                confidence=1.0, reasons=["직접 추가"], where=unit.where,
-                                context=_context(unit.text, m.start(), m.end()), unit_id=unit.uid,
+                out.append(Item(kind=kind if kind in KINDS else "CUSTOM", positions=pos, text=m.group(0),
+                                confidence=1.0, reasons=["직접 추가" if mode == "text" else f"직접 추가({value})"],
+                                where=unit.where, context=_context(unit.text, m.start(), m.end()), unit_id=unit.uid,
                                 extra=dict(unit.extra)))
+    return out
+
+
+def term_counts(units: list[Unit], tables: list[TableGrid], terms: list[dict]) -> list[dict]:
+    """'직접 추가' 항목마다 문서에서 걸린 곳 수. 잘못된 정규식은 error 에 까닭을 적는다."""
+    all_units = list(units) + [c for t in tables for row in t.cells for c in row if c is not None]
+    out = []
+    for term in terms:
+        value = str(term.get("text") or "").strip()
+        mode = _term_mode(term)
+        row = {"text": value, "mode": mode, "count": 0, "error": ""}
+        try:
+            pattern = term_pattern(value, mode)
+        except ValueError as error:
+            row["error"] = str(error)
+            out.append(row)
+            continue
+        if mode == "text" and len(value) < 2:
+            row["error"] = "두 글자 이상 적어 주세요."
+            out.append(row)
+            continue
+        # 표 칸은 문단 글에도 들어 있을 수 있어, 같은 글자 자리는 한 번만 센다(items_for_terms 와 같은 방식).
+        seen: set = set()
+        for unit in all_units:
+            for m in pattern.finditer(unit.text):
+                if m.end() - m.start() < _TERM_MIN_MATCH:
+                    continue
+                key = tuple(p for p in unit.positions[m.start():m.end()] if p is not None)
+                if key and key not in seen:
+                    seen.add(key)
+        row["count"] = len(seen)
+        out.append(row)
     return out
 
 

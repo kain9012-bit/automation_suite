@@ -79,6 +79,8 @@ type Analysis = {
   /** 한글 쪽 미리보기(rhwp)용: 그리는 hwpx 파일(base64)과 문서 순서 문단 글 */
   hwp_preview?: { data: string; paras: string[] } | null;
   actions: Record<Action, string>;
+  /** 직접 추가 항목마다 이 파일에서 걸린 곳 수(1.6.0). 잘못된 정규식은 error */
+  term_counts?: { text: string; mode: string; count: number; error: string }[];
 };
 
 type FileState =
@@ -86,7 +88,8 @@ type FileState =
   | { status: "error"; message: string }
   | { status: "ready"; analysis: Analysis };
 
-type Term = { text: string; kind: string };
+/** 직접 추가 항목. mode: 글자 그대로 / 와일드카드(? *) / 정규식 */
+type Term = { text: string; kind: string; mode: "text" | "wildcard" | "regex" };
 type Box = { id: number; page: number; x0: number; y0: number; x1: number; y1: number };
 type Picture = { image: string; width: number; height: number };
 
@@ -113,6 +116,39 @@ const TERM_KINDS: { code: string; label: string }[] = [
   { code: "BIRTH", label: "생년월일" },
   { code: "EMPLOYEE_ID", label: "사번" },
 ];
+
+// 직접 추가 항목이 이보다 많이 걸리면 맞는지 확인하라고 표시한다.
+const TERM_MANY = 200;
+const termKey = (term: { text: string; mode: string }) => `${term.mode}:${term.text}`;
+
+/**
+ * '박지훈/최서윤, "A,B"' → ['박지훈', '최서윤', 'A,B'].
+ * 쉼표·슬래시·세미콜론·줄바꿈으로 나누고, 따옴표("…" “…”) 안은 나누지 않고 글자 그대로 둔다.
+ */
+function splitTerms(input: string): string[] {
+  const out: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (const ch of input) {
+    if (quoted) {
+      if (ch === '"' || ch === "”") quoted = false;
+      else current += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "“") {
+      quoted = true;
+      continue;
+    }
+    if (",/;\n，、；".includes(ch)) {
+      if (current.trim()) out.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim()) out.push(current.trim());
+  return out;
+}
 
 const fileName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 const errorText = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -250,6 +286,7 @@ export function DocumentPrivacyMaskerPanel({
   const [terms, setTerms] = useState<Term[]>([]);
   const [termText, setTermText] = useState("");
   const [termKind, setTermKind] = useState("CUSTOM");
+  const [termRegex, setTermRegex] = useState(false);
   const [boxes, setBoxes] = useState<Record<string, Box[]>>({});
   const [active, setActive] = useState("");
   const [filter, setFilter] = useState("all");
@@ -390,21 +427,30 @@ export function DocumentPrivacyMaskerPanel({
     setActive("");
   };
 
+  /** 적은 것을 한 번에 넣고 한 번만 다시 찾는다. 정규식은 나누지 않는다(정규식 안의 쉼표·슬래시 때문). */
   const addTerm = () => {
-    const text = termText.trim();
-    if (text.length < 2) {
-      say("직접 추가할 글자는 두 글자 이상 적어 주세요.");
-      return;
+    const raw = termText.trim();
+    if (!raw) return;
+    const pieces = termRegex ? [raw] : splitTerms(raw);
+    const fresh: Term[] = [];
+    for (const text of pieces) {
+      const mode: Term["mode"] = termRegex ? "regex" : /[?*]/.test(text) ? "wildcard" : "text";
+      if (mode === "text" && text.length < 2) {
+        say(`'${text}': 글자로 넣을 때는 두 글자 이상 적어 주세요.`);
+        continue;
+      }
+      if ([...terms, ...fresh].some((term) => termKey(term) === termKey({ text, mode }))) continue;
+      fresh.push({ text, kind: termKind, mode });
     }
-    if (terms.some((term) => term.text === text)) return;
-    const next = [...terms, { text, kind: termKind }];
+    if (!fresh.length) return;
+    const next = [...terms, ...fresh];
     setTerms(next);
     setTermText("");
     for (const path of inputs) analyze(path, next);
   };
 
-  const removeTerm = (text: string) => {
-    const next = terms.filter((term) => term.text !== text);
+  const removeTerm = (target: Term) => {
+    const next = terms.filter((term) => termKey(term) !== termKey(target));
     setTerms(next);
     for (const path of inputs) analyze(path, next);
   };
@@ -1106,17 +1152,33 @@ export function DocumentPrivacyMaskerPanel({
             </div>
           </div>
           <p className="dpm-help">
-            목록에 없는 이름·번호를 적으면 <b>넣은 모든 파일</b>에서 같은 글자를 찾아 목록에 넣습니다.
+            목록에 없는 이름·번호를 적으면 <b>넣은 모든 파일</b>에서 찾아 목록에 넣습니다.
+            <br />
+            여러 개는 <b>/</b> <b>,</b> <b>;</b> 로 나눠 한 번에(박지훈/최서윤/정태현). 나누는 글자까지 찾으려면 따옴표로 감싸기("A,B").
+            <br />
+            <b>?</b> 는 글자 하나, <b>*</b> 는 글자 여러 개(김??, 010-????-????). '정규식'을 켜면 정규식으로 찾습니다.
           </p>
           <div className="dpm-term-row">
             <input
               value={termText}
-              placeholder="예: 홍길동, 교무행정지원사 A"
+              placeholder={termRegex ? "예: 010-\\d{4}-\\d{4}" : "예: 박지훈/최서윤/정태현, 김??"}
               onChange={(event) => setTermText(event.target.value)}
+              onPaste={(event) => {
+                // 엑셀·한글에서 여러 줄을 붙이면 줄바꿈이 사라져 이름이 붙어 버리므로 '/'로 바꿔 넣는다.
+                const pasted = event.clipboardData.getData("text");
+                if (termRegex || !/[\r\n]/.test(pasted)) return;
+                event.preventDefault();
+                const joined = pasted.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join("/");
+                setTermText((current) => (current.trim() ? `${current.trim()}/${joined}` : joined));
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") addTerm();
               }}
             />
+            <label className="dpm-term-regex" title="정규식으로 찾기(예: 010-\d{4}-\d{4})">
+              <input type="checkbox" checked={termRegex} onChange={(event) => setTermRegex(event.target.checked)} />
+              정규식
+            </label>
             <select value={termKind} onChange={(event) => setTermKind(event.target.value)} aria-label="추가할 글자의 종류">
               {TERM_KINDS.map((kind) => (
                 <option key={kind.code} value={kind.code}>
@@ -1131,15 +1193,25 @@ export function DocumentPrivacyMaskerPanel({
           </div>
           {!!terms.length && (
             <div className="dpm-terms">
-              {terms.map((term) => (
-                <span key={term.text} className="dpm-term">
+              {terms.map((term) => {
+                const found = analysis?.term_counts?.find((row) => termKey(row) === termKey(term));
+                const many = !!found && found.count > TERM_MANY;
+                return (
+                <span
+                  key={termKey(term)}
+                  className={`dpm-term ${found?.error ? "is-error" : many ? "is-warn" : ""}`}
+                  title={found?.error || (many ? `${found?.count}곳이 걸렸습니다. 너무 넓게 찾지 않았는지 확인하세요.` : undefined)}
+                >
+                  {term.mode !== "text" && <em>{term.mode === "regex" ? "정규식" : "패턴"}</em>}
                   {term.text}
                   <small>{TERM_KINDS.find((kind) => kind.code === term.kind)?.label ?? term.kind}</small>
-                  <button title="빼기" onClick={() => removeTerm(term.text)} disabled={running}>
+                  {found && <b>{found.error ? "오류" : `${found.count}곳`}</b>}
+                  <button title="빼기" onClick={() => removeTerm(term)} disabled={running}>
                     <X size={12} />
                   </button>
                 </span>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
