@@ -35,6 +35,7 @@ import { useQuickLauncherHotkeys } from "./hooks/useQuickLauncherHotkeys";
 import { useAutoUpdater } from "./hooks/useAutoUpdater";
 import { useReleaseNotice } from "./hooks/useReleaseNotice";
 import { ReleaseNotesDialog } from "./components/ReleaseNotesDialog";
+import { applyZoom, savedZoom } from "./lib/zoom";
 import {
   DEFAULT_TOGGLE_HOTKEY,
   PREFERENCES_CHANGED,
@@ -72,6 +73,7 @@ export default function App() {
   const [dark, setDark] = useState(
     () => localStorage.getItem("jbedu-suite:theme") === "dark",
   );
+  const [zoom, setZoom] = useState(savedZoom);
   const [query, setQuery] = useState("");
   const [commandOpen, setCommandOpen] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(
@@ -97,6 +99,10 @@ export default function App() {
     setView({ kind: "home" });
     contentRef.current?.scrollTo({ top: 0, behavior: "instant" });
   };
+
+  useEffect(() => {
+    void applyZoom(zoom);
+  }, [zoom]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -380,6 +386,8 @@ export default function App() {
             view.kind === "tool" ? view.tool.top_tab : `${registry.tools.length}개 도구`
           }
           dark={dark}
+          zoom={zoom}
+          onZoom={setZoom}
           onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
           onToggleDark={() => setDark((current) => !current)}
           onRefresh={registry.refresh}

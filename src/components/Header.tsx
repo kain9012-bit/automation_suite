@@ -7,11 +7,14 @@ import {
   RefreshCw,
   Sun,
 } from "lucide-react";
+import { ZOOM_STEPS } from "../lib/zoom";
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
   dark: boolean;
+  zoom: number;
+  onZoom: (zoom: number) => void;
   onToggleSidebar: () => void;
   onToggleDark: () => void;
   onOpenCommand: () => void;
@@ -23,12 +26,15 @@ export function Header({
   title,
   subtitle,
   dark,
+  zoom,
+  onZoom,
   onToggleSidebar,
   onToggleDark,
   onRefresh,
   onOpenCommand,
   onToggleMacro,
 }: HeaderProps) {
+  const step = ZOOM_STEPS.indexOf(zoom);
   return (
     <header className="app-header">
       <div className="header-leading">
@@ -67,6 +73,37 @@ export function Header({
         >
           <PanelsTopLeft size={15} /><span>빠른 실행</span>
         </button>
+        <div className="zoom-control" role="group" aria-label="글자 크기">
+          <span className="zoom-label">글자 크기</span>
+          <button
+            type="button"
+            aria-label="글자 작게"
+            title="글자 작게"
+            disabled={step <= 0}
+            onClick={() => onZoom(ZOOM_STEPS[step - 1])}
+          >
+            −
+          </button>
+          <span className="zoom-value" aria-live="polite">{Math.round(zoom * 100)}%</span>
+          <button
+            type="button"
+            aria-label="글자 크게"
+            title="글자 크게"
+            disabled={step >= ZOOM_STEPS.length - 1}
+            onClick={() => onZoom(ZOOM_STEPS[step + 1])}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="zoom-reset"
+            title="기본 크기(100%)로"
+            disabled={zoom === 1}
+            onClick={() => onZoom(1)}
+          >
+            기본
+          </button>
+        </div>
         <button
           className="icon-button"
           onClick={onToggleDark}

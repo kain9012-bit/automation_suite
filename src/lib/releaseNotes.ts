@@ -22,6 +22,18 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.6.2",
+    added: [
+      {
+        tool: "공통",
+        items: [
+          "위쪽 버튼 줄에 글자 크기 조절(90~150%) 추가. 화면 전체가 같은 비율로 커지고, 고른 크기는 다음에 켜도 그대로",
+        ],
+      },
+    ],
+    changed: [],
+  },
+  {
     version: "1.6.1",
     added: [
       {

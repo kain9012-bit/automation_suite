@@ -333,6 +333,61 @@ button {
   font-size: 11px;
 }
 
+/* 글자 크기(1.6.2): 학교운영위원회 서식 자동작성기 제목 줄의 것과 같은 짜임, 위쪽 버튼 모양에 맞춤 */
+.zoom-control {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.zoom-label {
+  margin-right: 3px;
+}
+
+.zoom-control button {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--text-muted);
+  background: transparent;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.zoom-control button:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--border);
+  background: var(--bg-tertiary);
+}
+
+.zoom-control button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.zoom-value {
+  min-width: 36px;
+  color: var(--text-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.zoom-control .zoom-reset {
+  margin-left: 2px;
+  font-size: 11px;
+}
+
 kbd {
   padding: 2px 5px;
   border: 1px solid var(--border);
@@ -1245,6 +1300,7 @@ kbd {
 
   .header-command span,
   .header-command kbd,
+  .zoom-label,
   .breadcrumb > span,
   .breadcrumb > svg,
   .breadcrumb small {

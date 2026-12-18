@@ -65,7 +65,7 @@ const STEPS: TutorialStep[] = [
     view: "home",
     selector: '[data-tour="header-actions"]',
     title: "위쪽 버튼",
-    body: "명령 검색, 도구 목록 새로고침, 빠른 실행으로 이동, 밝은·어두운 화면 바꾸기가 있습니다. 왼쪽 끝 버튼으로 사이드바를 접고 펼 수 있습니다.",
+    body: "명령 검색, 도구 목록 새로고침, 빠른 실행으로 이동, 글자 크기(90~150%), 밝은·어두운 화면 바꾸기가 있습니다. 왼쪽 끝 버튼으로 사이드바를 접고 펼 수 있습니다.",
   },
   {
     view: "docsearch",
