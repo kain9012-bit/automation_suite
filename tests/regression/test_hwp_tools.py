@@ -28,6 +28,7 @@ class State:
     def reset(self) -> None:
         self.hwps: list[FakeHwp] = []
         self.dispatch_calls = 0
+        self.current_source = ""  # 14번 시험: 지금 바꾸는 원본 이름
         # True: gen_py 캐시가 망가진 PC(win32com.client.Dispatch 가 실패).
         # 기본은 False 로 두어, 다른 결함 확인이 이 결함에 가려지지 않게 한다.
         self.dispatch_broken = False
@@ -511,13 +512,8 @@ def _(tmp):
 @check("3 PDF(runner): 일부 실패 시 failed=[{name,error}] 이고 메시지에 실패 수")
 def _(tmp):
     srcs = make_files(tmp, ["a.hwp", "b.hwp"])
-    calls = {"n": 0}
-
-    def on_open(_name):
-        calls["n"] += 1
-        S.open_result = calls["n"] != 2
-
-    S.on_open = on_open
+    # 1.6.3: 실패하면 한글을 다시 띄워 한 번 더 하므로, 다시 해도 열리지 않는 파일로 시험한다.
+    S.open_fail = {"b.hwp"}
     code, result, progress, err = run_runner(
         "hwp_to_pdf_converter", {"inputs": [str(p) for p in srcs], "output": str(tmp / "out")}
     )
@@ -739,7 +735,8 @@ def _(tmp):
     srcs = make_files(tmp, ["a.hwp", "b.hwp"])
     S.open_raises = True
     ok, bad = pdfconv.convert_files(srcs, tmp / "out")
-    assert len(bad) == 2 and len(S.hwps) == 2
+    # 1.6.3: 한글 하나로 하다 실패하면 다시 띄워 한 번 더(a: 1→2, b: 2→3)
+    assert len(bad) == 2 and len(S.hwps) == 3, (bad, len(S.hwps))
     assert all_quit() and balanced(), (S.coinit, S.couninit)
 
 
@@ -987,6 +984,103 @@ def _(tmp):
     (src,) = make_files(tmp, ["a.hwpx"])
     ok, msg = pdfconv.convert_with_hancom(src, tmp / "a.pdf", None)
     assert not ok and "open boom" in msg and "매개 변수" not in msg, msg
+
+
+# ------------------------------------------------------------------ 14. 한글 하나로 여러 파일, 실패하면 다시 띄워 한 번 더 (1.6.3)
+# 업무용 PC에서 다형식 PDF 통합이 한 파일 걸러 'HWPFrame.HwpObject.Open' 으로 실패했다(앞 한글이 꺼지는 중에 다음 한글).
+def _open_fails_once(name):
+    seen = {"n": 0}
+
+    def hook(source):
+        if _source_name_of_temp(source) == name:
+            seen["n"] += 1
+            if seen["n"] == 1:
+                raise FakeComError(-2147352567, "HWPFrame.HwpObject.Open", None, None)
+    return hook
+
+
+def _source_name_of_temp(_temp_name):
+    # on_open 에는 임시 사본 이름(input.hwpx)이 오므로, 지금 바꾸는 원본 이름을 따로 기억한다.
+    return S.current_source
+
+
+@check("14 다형식 PDF 통합: hwpx 여러 개를 한글 하나로 바꾸고 끝나면 한글을 끈다")
+def _(tmp):
+    srcs = make_files(tmp, ["a.hwpx", "b.hwpx", "c.hwpx"])
+    with combiner.HancomSession() as hancom:
+        outs = [combiner.ensure_pdf(src, tmp, None, hancom) for src in srcs]
+    assert all(p and err is None for p, err in outs), outs
+    assert len(S.hwps) == 1, f"한글을 {len(S.hwps)}번 띄움"
+    assert S.hwps[0].opened == ["a.hwpx", "b.hwpx", "c.hwpx"], S.hwps[0].opened
+    assert all_quit() and balanced(), (S.coinit, S.couninit)
+
+
+@check("14 다형식 PDF 통합: 열기가 한 번 실패하면 한글을 다시 띄워 그 파일을 한 번 더 하고 이어서 바꾼다")
+def _(tmp):
+    srcs = make_files(tmp, ["a.hwpx", "b.hwpx", "c.hwpx"])
+    S.current_source = ""
+    S.on_open = _open_fails_once("b.hwpx")
+    notes: list[str] = []
+    with combiner.HancomSession(notes.append) as hancom:
+        outs = []
+        for src in srcs:
+            S.current_source = src.name
+            outs.append(combiner.ensure_pdf(src, tmp, notes.append, hancom))
+    assert all(p and err is None for p, err in outs), outs
+    assert len(S.hwps) == 2, f"한글을 {len(S.hwps)}번 띄움"
+    assert S.hwps[0].opened == ["a.hwpx"] and S.hwps[1].opened == ["b.hwpx", "c.hwpx"], (S.hwps[0].opened, S.hwps[1].opened)
+    assert any("b.hwpx: 한글을 다시 띄워 한 번 더 합니다" in n for n in notes), notes
+    assert all_quit() and balanced(), (S.coinit, S.couninit)
+
+
+@check("14 다형식 PDF 통합: 다시 해도 열리지 않는 파일만 실패하고 다음 파일은 이어서 바꾼다")
+def _(tmp):
+    srcs = make_files(tmp, ["a.hwpx", "b.hwpx", "c.hwpx"])
+    S.open_fail = {"b.hwpx"}
+    with combiner.HancomSession() as hancom:
+        outs = [combiner.ensure_pdf(src, tmp, None, hancom) for src in srcs]
+    assert outs[0][0] and outs[2][0] and outs[1][0] is None and "열지 못했습니다" in outs[1][1], outs
+    assert all_quit() and balanced(), (S.coinit, S.couninit)
+
+
+@check("14 다형식 PDF 통합: 한글이 앞 파일에서 꺼졌으면 다음 파일은 새 한글로")
+def _(tmp):
+    srcs = make_files(tmp, ["a.hwpx", "b.hwpx"])
+    with combiner.HancomSession() as hancom:
+        first = combiner.ensure_pdf(srcs[0], tmp, None, hancom)
+        S.hwps[0].dead = True
+        second = combiner.ensure_pdf(srcs[1], tmp, None, hancom)
+    assert first[0] and second[0], (first, second)
+    assert len(S.hwps) == 2 and S.hwps[1].opened == ["b.hwpx"], len(S.hwps)
+    assert balanced(), (S.coinit, S.couninit)
+
+
+@check("14 다형식 PDF 통합(runner): 한글 파일 여러 개에 한글을 한 번만 띄운다")
+def _(tmp):
+    srcs = make_files(tmp, ["a.hwpx", "b.hwp", "c.hwpx"])
+    run_runner("multi_format_pdf_combiner", {"inputs": [str(p) for p in srcs], "output": str(tmp / "out.pdf")})
+    assert len(S.hwps) == 1, f"한글을 {len(S.hwps)}번 띄움"
+    assert S.hwps[0].opened[0] == "a.hwpx" and "c.hwpx" in S.hwps[0].opened, S.hwps[0].opened
+    assert all_quit() and balanced(), (S.coinit, S.couninit)
+
+
+@check("14 한글→PDF 변환: 여러 파일을 한글 하나로, 열기가 한 번 실패한 파일은 다시 띄워 한 번 더")
+def _(tmp):
+    srcs = make_files(tmp, ["a.hwpx", "b.hwpx", "c.hwp"])
+    calls = {"n": 0}
+
+    def on_open(_name):
+        calls["n"] += 1
+        if calls["n"] == 2:  # b.hwpx 의 첫 열기
+            raise FakeComError(-2147352567, "HWPFrame.HwpObject.Open", None, None)
+
+    S.on_open = on_open
+    notes: list[str] = []
+    ok, bad = pdfconv.convert_files(srcs, tmp / "out", progress=notes.append)
+    assert sorted(ok) == ["a.hwpx", "b.hwpx", "c.hwp"] and not bad, (ok, bad)
+    assert len(S.hwps) == 2, f"한글을 {len(S.hwps)}번 띄움"
+    assert any("한글을 다시 띄워 한 번 더 합니다" in n for n in notes), notes
+    assert all_quit() and balanced(), (S.coinit, S.couninit)
 
 
 # ------------------------------------------------------------------ 결과

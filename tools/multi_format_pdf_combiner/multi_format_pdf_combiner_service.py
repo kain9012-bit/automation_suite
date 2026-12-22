@@ -248,37 +248,226 @@ def _set_hwp_visible(hwp, visible: bool) -> None:
         pass
 
 
-def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressFn = None) -> Tuple[bool, str]:
+# ── 한글 하나로 여러 파일 (1.6.3) ─────────────────────────────────────────────
+# 예전에는 파일마다 한글을 새로 띄우고 끝나면 껐다. 업무용 PC에서 한 파일 걸러 한 번씩
+# '보안 모듈 등록 실패 + HWPFrame.HwpObject.Open 오류'가 났다(10개 중 2·4·6·8·10번째, 실패한 5개만
+# 다시 넣어도 2·4번째만 실패). 앞 파일의 한글이 아직 꺼지는 중에 다음 한글을 띄운 것으로 보고,
+# 한 번 실행하는 동안 한글을 하나만 띄워 쓰고, 끌 때는 그 한글(Hwp.exe)이 실제로 끝날 때까지 기다린다.
+_HWP_EXE = "hwp.exe"
+_EXIT_WAIT_SEC = 15.0
+
+
+def _hwp_pids() -> set:
+    """지금 떠 있는 Hwp.exe 의 프로세스 번호. 윈도가 아니거나 읽지 못하면 빈 집합."""
+    if os.name != "nt":
+        return set()
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class PROCESSENTRY32W(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+                ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260),
+            ]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+        kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        snap = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)  # TH32CS_SNAPPROCESS
+        if not snap or snap == wintypes.HANDLE(-1).value:
+            return set()
+        found = set()
+        try:
+            entry = PROCESSENTRY32W()
+            entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+            ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
+            while ok:
+                if entry.szExeFile.lower() == _HWP_EXE:
+                    found.add(int(entry.th32ProcessID))
+                ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
+        finally:
+            kernel32.CloseHandle(snap)
+        return found
+    except Exception:
+        return set()
+
+
+def _wait_pids_exit(pids: set, timeout_sec: float = _EXIT_WAIT_SEC) -> None:
+    """이 도구가 띄운 한글이 실제로 끝날 때까지 기다린다(최대 timeout_sec)."""
+    if os.name != "nt" or not pids:
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        deadline = time.time() + timeout_sec
+        for pid in pids:
+            handle = kernel32.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE
+            if not handle:
+                continue  # 이미 끝남
+            try:
+                left = max(0, int((deadline - time.time()) * 1000))
+                kernel32.WaitForSingleObject(handle, left)
+            finally:
+                kernel32.CloseHandle(handle)
+    except Exception:
+        pass
+
+
+class HancomSession:
+    """한 번 실행하는 동안 쓸 한글 하나. start 는 필요할 때 부르고, close 는 꼭 부른다."""
+
+    def __init__(self, progress=None):
+        self.hwp = None
+        self.progress = progress
+        self._pids: set = set()
+        self._com = False
+
+    def _note(self, text: str) -> None:
+        if self.progress is not None:
+            try:
+                self.progress(text)
+            except Exception:
+                pass
+
+    def start(self, label: str = ""):
+        if not self._com:
+            pythoncom.CoInitialize()
+            self._com = True
+        before = _hwp_pids()
+        hwp = win32com.client.dynamic.Dispatch("HWPFrame.HwpObject")
+        self._pids = _hwp_pids() - before
+        self.hwp = hwp
+        try:
+            secured = _register_hwp_security_module(hwp)[0]
+            # 보안 모듈이 없으면 한글이 '접근 허용' 창을 띄운다. 창을 숨기면 그 창도 안 보여
+            # 누를 수 없고 변환이 끝나지 않으므로, 그때는 한글 창을 보여 준다.
+            try:
+                hwp.XHwpWindows.Item(0).Visible = not secured
+            except Exception:
+                pass
+            if not secured:
+                self._note(f"{label}: {HWP_ALLOW_NOTICE}" if label else HWP_ALLOW_NOTICE)
+        except BaseException:
+            self.stop()
+            raise
+        return hwp
+
+    def alive(self) -> bool:
+        if self.hwp is None:
+            return False
+        try:
+            self.hwp.XHwpWindows.Item(0)
+            return True
+        except Exception:
+            return False
+
+    def clear(self) -> None:
+        if self.hwp is not None:
+            try:
+                self.hwp.Clear(1)
+            except Exception:
+                pass
+
+    def stop(self) -> None:
+        """한글을 끄고 그 한글이 실제로 끝날 때까지 기다린다. 꺼진 한글이면 기다리기만 한다."""
+        hwp, self.hwp = self.hwp, None
+        if hwp is not None:
+            try:
+                hwp.Clear(1)
+            except Exception:
+                pass
+            try:
+                hwp.Quit()
+            except Exception:
+                pass
+        hwp = None
+        _wait_pids_exit(self._pids)
+        self._pids = set()
+
+    def restart(self, label: str = ""):
+        self.stop()
+        return self.start(label)
+
+    def close(self) -> None:
+        try:
+            self.stop()
+        finally:
+            # CoUninitialize 보다 먼저 한글 연결을 놓아야 한다.
+            if self._com:
+                self._com = False
+                try:
+                    pythoncom.CoUninitialize()
+                except Exception:
+                    pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
+        return False
+
+
+def convert_with_hancom(
+    input_path: Path,
+    output_path: Path,
+    progress: ProgressFn = None,
+    session: Optional["HancomSession"] = None,
+) -> Tuple[bool, str]:
+    """hwp·hwpx 를 PDF 로. session 을 주면 그 한글을 그대로 쓰고(여러 파일), 없으면 이 파일만 한글을 띄웠다 끈다.
+    실패하면 그 한글을 끄고(끝날 때까지 기다린 뒤) 새로 띄워 한 번 더 한다(1.6.3)."""
     if not PYWIN32_AVAILABLE:
         return False, "pywin32(win32com/pythoncom) 미설치 또는 로드 실패"
 
+    own = session is None
+    if own:
+        session = HancomSession(progress)
+    try:
+        ok, msg, can_retry = _convert_with_hancom_once(session, input_path, output_path, progress)
+        if ok or not can_retry:
+            return ok, msg
+        if progress is not None:
+            progress(f"{Path(input_path).name}: 한글을 다시 띄워 한 번 더 합니다.")
+        session.stop()
+        ok, msg, _ = _convert_with_hancom_once(session, input_path, output_path, progress)
+        return ok, msg
+    finally:
+        if own:
+            session.close()
+
+
+def _convert_with_hancom_once(
+    session: "HancomSession", input_path: Path, output_path: Path, progress: ProgressFn
+) -> Tuple[bool, str, bool]:
+    """한 번 해 본다. (성공, 문구, 다시 해 볼 만한지) — 한글을 띄우지 못한 것은 다시 하지 않는다."""
     input_path = Path(input_path).resolve()
     output_path = Path(output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    pythoncom.CoInitialize()
-    hwp = None
+    if session.hwp is not None and not session.alive():
+        session.stop()  # 앞 파일에서 꺼진 한글
+    if session.hwp is None:
+        try:
+            session.start(input_path.name)
+        except Exception as e:
+            return False, f"한글(HWP)을 실행할 수 없습니다. 한글 설치 여부를 확인하세요. ({e})", False
+
     temp_dir = None
     try:
-        def _start_hwp():
-            # 늦은 바인딩: gen_py 캐시가 깨진 PC 에서 "CLSIDToPackageMap" 오류가 나지 않게 한다.
-            new = win32com.client.dynamic.Dispatch("HWPFrame.HwpObject")
-            registered, _module_name = _register_hwp_security_module(new)
-            if registered:
-                _set_hwp_visible(new, False)
-            else:
-                # 보안 모듈이 없으면 한글이 파일 접근 허용 창을 띄운다. 창을 숨기면
-                # 그 질문이 안 보여 작업이 멈춘 것처럼 되므로 한글 창을 보이게 둔다.
-                _set_hwp_visible(new, True)
-                if progress is not None:
-                    progress(f"{input_path.name}: {HWP_ALLOW_NOTICE}")
-            return new
-
-        try:
-            hwp = _start_hwp()
-        except Exception as e:
-            return False, f"한글(HWP)을 실행할 수 없습니다. 한글 설치 여부를 확인하세요. ({e})"
-
+        hwp = session.hwp
         temp_dir = Path(tempfile.mkdtemp(prefix="hwp2pdf_"))
         ext = input_path.suffix.lower()
         tmp_in = temp_dir / _safe_temp_name(ext)
@@ -317,7 +506,7 @@ def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressF
                 # 같은 문서를 한글로 hwp 사본에 다시 저장해 열면 꺼지지 않았으므로 그렇게 한 번 더 한다.
                 if progress is not None:
                     progress(f"{input_path.name}: 한글이 꺼져 다시 띄웠습니다. 한글로 한 번 다시 저장한 뒤 변환합니다.")
-                hwp = _start_hwp()
+                hwp = session.restart(input_path.name)
                 _open(tmp_in)
                 tmp_re = temp_dir / "resaved.hwp"
                 hwp.SaveAs(str(tmp_re), "HWP", "")
@@ -332,7 +521,7 @@ def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressF
                 except Exception:
                     needs_reset = False
                 if not _hwp_alive(hwp):
-                    return False, "이 파일을 변환하는 중 한글이 두 번 꺼졌습니다."
+                    return False, "이 파일을 변환하는 중 한글이 두 번 꺼졌습니다.", False
                 tmp_in = tmp_re
             if needs_reset:
                 try:
@@ -353,14 +542,14 @@ def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressF
             try:
                 hwp.SaveAs(str(tmp_out), "PDF")
             except Exception:
-                return False, f"PDF 저장 실패: {e}"
+                return False, f"PDF 저장 실패: {e}", True
 
         wait_for_file_stable(tmp_out)
 
         if (not tmp_out.exists()) or tmp_out.stat().st_size == 0:
-            return False, "PDF 생성 실패(파일이 생성되지 않음)"
+            return False, "PDF 생성 실패(파일이 생성되지 않음)", True
         if not is_pdf_file(tmp_out):
-            return False, "PDF 생성 실패(%PDF- 헤더 불일치)"
+            return False, "PDF 생성 실패(%PDF- 헤더 불일치)", True
 
         try:
             if output_path.exists():
@@ -369,29 +558,16 @@ def convert_with_hancom(input_path: Path, output_path: Path, progress: ProgressF
         except Exception:
             shutil.copy2(str(tmp_out), str(output_path))
 
-        return True, "OK"
+        return True, "OK", False
 
     except Exception as e:
-        return False, f"변환 중 오류: {e}"
+        return False, f"변환 중 오류: {e}", True
 
     finally:
-        try:
-            if hwp is not None:
-                try:
-                    hwp.Clear(1)
-                except Exception:
-                    pass
-                try:
-                    hwp.Quit()
-                except Exception:
-                    pass
-        finally:
-            try:
-                pythoncom.CoUninitialize()
-            except Exception:
-                pass
-            if temp_dir is not None and temp_dir.exists():
-                _rmtree_retry(temp_dir)
+        # 임시 파일을 지우고 다음 파일을 열려면 한글이 쥐고 있는 문서를 먼저 닫아야 한다.
+        session.clear()
+        if temp_dir is not None and temp_dir.exists():
+            _rmtree_retry(temp_dir)
 
 
 def convert_with_word(input_path: Path, output_path: Path) -> Tuple[bool, str]:
@@ -660,7 +836,10 @@ def image_to_pdf(src: Path, out: Path) -> None:
         writer.write(handle)
 
 
-def ensure_pdf(src: Path, tmp_dir: Path, progress: ProgressFn = None) -> Tuple[Optional[Path], Optional[str]]:
+def ensure_pdf(
+    src: Path, tmp_dir: Path, progress: ProgressFn = None, hancom: Optional[HancomSession] = None
+) -> Tuple[Optional[Path], Optional[str]]:
+    """hancom: 여러 파일을 바꿀 때 함께 쓸 한글(1.6.3). 없으면 한글 파일마다 한글을 띄웠다 끈다."""
     ext = src.suffix.lower()
 
     if ext in SUPPORTED_PDF:
@@ -682,7 +861,7 @@ def ensure_pdf(src: Path, tmp_dir: Path, progress: ProgressFn = None) -> Tuple[O
 
     if ext in SUPPORTED_HWP:
         out = unique_temp_pdf(tmp_dir, src)
-        ok, msg = convert_with_hancom(src, out, progress)
+        ok, msg = convert_with_hancom(src, out, progress, hancom)
         return (out, None) if ok else (None, msg)
 
     if ext in SUPPORTED_PPT:

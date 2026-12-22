@@ -149,12 +149,14 @@ def run_multi_format_pdf_combiner(payload: dict[str, Any]) -> dict[str, Any]:
     converted: list[Path] = []
     names: list[str] = []
     failed: list[dict[str, str]] = []
-    with tempfile.TemporaryDirectory(prefix="jbedu_pdf_") as temp_name:
+    # 한글 파일은 한글 하나로 모두 바꾼다(1.6.3). 파일마다 띄웠다 끄면 업무용 PC에서 앞 한글이 꺼지는 중에
+    # 다음 한글이 떠 한 파일 걸러 열기가 실패했다. 한글이 필요할 때만 띄우고 끝나면 꺼질 때까지 기다린다.
+    with tempfile.TemporaryDirectory(prefix="jbedu_pdf_") as temp_name, service.HancomSession(emit_progress) as hancom:
         temp_dir = Path(temp_name)
         for index, source in enumerate(inputs, start=1):
             if len(inputs) > 1:
                 emit_progress(f"[{index}/{len(inputs)}] {source.name}")
-            pdf_path, error = service.ensure_pdf(source, temp_dir, progress=emit_progress)
+            pdf_path, error = service.ensure_pdf(source, temp_dir, progress=emit_progress, hancom=hancom)
             if pdf_path:
                 converted.append(pdf_path)
                 names.append(source.name)

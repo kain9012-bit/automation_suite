@@ -22,6 +22,23 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.6.3",
+    added: [],
+    changed: [
+      {
+        tool: "다형식 PDF 통합",
+        items: [
+          "한글 파일 여러 개를 넣으면 일부 PC에서 한 파일 걸러 한 번씩 'HWPFrame.HwpObject.Open' 오류로 실패하던 문제 해결: 파일마다 한글을 새로 띄우지 않고 한글 하나로 모두 변환",
+          "변환에 실패한 파일은 한글을 다시 띄워 한 번 더 변환. 그래도 안 되는 파일만 실패로 남김",
+        ],
+      },
+      {
+        tool: "한글→PDF 변환",
+        items: ["다형식 PDF 통합과 같은 방식으로 한글 하나로 모두 변환, 실패한 파일은 한 번 더 변환"],
+      },
+    ],
+  },
+  {
     version: "1.6.2",
     added: [
       {
