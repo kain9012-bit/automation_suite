@@ -37,6 +37,14 @@ if ($LASTEXITCODE -ne 0) {
            "  pip install -r bridge\requirements.txt")
 }
 
+# 버전을 못박은 라이브러리(requirements.txt 의 ==)가 다른 버전이면 멈춘다. PyMuPDF 가 2.3 으로 올라가
+# AI 모델이 딸려 들어와 1.6.2 설치본이 130MB 에서 187MB 로 커졌는데 빌드는 그대로 지나갔다.
+$wrongVersions = python -c "import re,sys; from importlib.metadata import version; text=open('bridge/requirements.txt',encoding='utf-8').read(); bad=[n+' '+version(n)+' (need '+v+')' for n,v in re.findall(r'(?m)^([\w-]+)==([\w.]+)',text) if version(n)!=v]; print(', '.join(bad)); sys.exit(1 if bad else 0)"
+if ($LASTEXITCODE -ne 0) {
+    throw ("파이썬 라이브러리 버전이 다릅니다: $wrongVersions" + [Environment]::NewLine +
+           "  python -m pip install -r bridge\requirements.txt")
+}
+
 if ($SkipSidecar) {
     Write-Host "사이드카를 새로 만들지 않습니다. (-SkipSidecar)"
 } else {
