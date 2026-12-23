@@ -22,6 +22,18 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.6.4",
+    added: [],
+    changed: [
+      {
+        tool: "클립보드 기록",
+        items: [
+          "일부 메신저에서 복사한 한글이 깨져 보이던 문제 해결. 이미 깨져 보이던 기록도 다시 제대로 표시",
+        ],
+      },
+    ],
+  },
+  {
     version: "1.6.3",
     added: [],
     changed: [

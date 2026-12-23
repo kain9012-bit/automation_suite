@@ -674,7 +674,10 @@ pub fn start(app: &AppHandle) {
         }
     };
     let _ = std::fs::create_dir_all(items_dir(&dir));
-    let items = load_index(&dir);
+    let mut items = load_index(&dir);
+    if repair_ansi_text(&dir, &mut items) {
+        let _ = save_index(&dir, &items);
+    }
     let _ = STORE.set(Mutex::new(Store { dir, items, recording: false, error: None }));
     #[cfg(windows)]
     {
@@ -733,6 +736,40 @@ pub async fn cliprec_text(id: String) -> Result<String, String> {
     .await
 }
 
+/// CF_TEXT(옛 방식 글)를 읽는다. 한국어 Windows 의 CP949 글자다(encoding_rs 의 EUC_KR 이 CP949 까지 읽음).
+/// 1.6.3까지는 UTF-8 로 읽어, 유니코드 글을 넣지 않는 메신저에서 복사한 한글이 '��û'처럼 깨져 보였다.
+/// UTF-8 을 먼저 보면 안 된다: CP949 의 '청'(C3 BB)은 UTF-8 로도 읽혀 'û'가 된다.
+fn ansi_text(data: &[u8]) -> String {
+    let raw = data.split(|&b| b == 0).next().unwrap_or(&[]);
+    let (text, bad) = encoding_rs::EUC_KR.decode_without_bom_handling(raw);
+    if bad {
+        if let Ok(utf8) = std::str::from_utf8(raw) {
+            return utf8.to_string();
+        }
+    }
+    text.into_owned()
+}
+
+/// 1.6.3까지 깨진 글로 남긴 기록을 원래 자료로 다시 읽는다. 고친 것이 있으면 true.
+fn repair_ansi_text(dir: &Path, items: &mut [Meta]) -> bool {
+    let mut changed = false;
+    for m in items.iter_mut() {
+        // 유니코드 글이 있는 기록은 처음부터 제대로 읽었다. 영어·숫자뿐이면 깨지지 않는다.
+        if m.text.is_ascii() || !m.formats.iter().any(|f| f == "CF_TEXT") || m.formats.iter().any(|f| f == "CF_UNICODETEXT") {
+            continue;
+        }
+        let Ok(formats) = read_item(dir, &m.id) else { continue };
+        let text = full_text(&formats);
+        let shown: String = text.chars().take(LIST_TEXT_CHARS).collect();
+        if shown != m.text {
+            m.text_len = text.chars().count();
+            m.text = shown;
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// 글 형식의 글(유니코드가 없으면 CF_TEXT)
 fn full_text(formats: &[Format]) -> String {
     formats
@@ -743,7 +780,7 @@ fn full_text(formats: &[Format]) -> String {
             formats
                 .iter()
                 .find(|f| f.id == 1 && f.name.is_empty())
-                .map(|f| String::from_utf8_lossy(f.data.split(|&b| b == 0).next().unwrap_or(&[])).to_string())
+                .map(|f| ansi_text(&f.data))
         })
         .unwrap_or_default()
 }
@@ -951,6 +988,47 @@ mod tests {
         let t = summarize("2".into(), 0, String::new(), &[Format { id: 13, name: String::new(), data: utf16z_bytes("가\t나") }, Format { id: 0, name: "HTML Format".into(), data: vec![1] }]);
         assert_eq!(t.text, "가\t나");
         assert!(t.has_html && !t.has_image);
+    }
+
+    fn ansi_only(bytes: &[u8]) -> Vec<Format> {
+        let mut data = bytes.to_vec();
+        data.push(0);
+        vec![Format { id: 1, name: String::new(), data }, Format { id: 16, name: String::new(), data: vec![0x12, 0x04, 0, 0] }]
+    }
+
+    #[test]
+    fn ansi_text_is_read_as_cp949() {
+        for text in ["요청", "청", "대화형 AI를 활용한 업무 요청 드립니다.", "abc 123", "", "똠방각하 뷁"] {
+            let (cp, _, bad) = encoding_rs::EUC_KR.encode(text);
+            assert!(!bad);
+            assert_eq!(full_text(&ansi_only(&cp)), text);
+        }
+        // CP949 로 읽히지 않을 때만 UTF-8
+        assert_eq!(full_text(&ansi_only("가나다라".as_bytes())), "가나다라");
+        // 유니코드 글이 있으면 그것을 쓴다
+        let mut both = ansi_only(b"x");
+        both.push(Format { id: CF_UNICODETEXT, name: String::new(), data: utf16z_bytes("학교") });
+        assert_eq!(full_text(&both), "학교");
+    }
+
+    #[test]
+    fn broken_records_are_read_again() {
+        let dir = std::env::temp_dir().join(format!("cliprec_ansi_{}", std::process::id()));
+        std::fs::create_dir_all(items_dir(&dir)).unwrap();
+        let (cp, _, _) = encoding_rs::EUC_KR.encode("업무 요청");
+        let ansi = ansi_only(&cp);
+        std::fs::write(item_path(&dir, "a"), encode_formats(&ansi).unwrap()).unwrap();
+        let mut old = summarize("a".into(), 1, "messenger".into(), &ansi);
+        old.text = String::from_utf8_lossy(&cp).to_string(); // 1.6.3까지의 모양
+        old.text_len = old.text.chars().count();
+        old.pinned = true;
+        let uni = vec![Format { id: CF_UNICODETEXT, name: String::new(), data: utf16z_bytes("그대로") }];
+        let mut items = vec![old, summarize("없는파일".into(), 2, "x".into(), &uni)];
+        assert!(repair_ansi_text(&dir, &mut items));
+        assert_eq!((items[0].text.as_str(), items[0].text_len, items[0].pinned), ("업무 요청", 5, true));
+        assert_eq!(items[1].text, "그대로");
+        assert!(!repair_ansi_text(&dir, &mut items), "두 번째에는 고칠 것이 없다");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
