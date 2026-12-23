@@ -523,8 +523,8 @@ fn download_board_update_blocking(app: AppHandle, update: BoardUpdate) -> Result
         return Ok(target.to_string_lossy().to_string());
     }
 
-    // 1.5.9: 교육청 홈페이지 첨부는 받기 직전에 글을 다시 열어 새 token과 그 접속의 쿠키로
-    // 받는다(홈페이지가 1회용 token·같은 접속을 요구하게 바뀜). 다른 주소는 바로 받는다.
+    // 적힌 첨부 주소에서 바로 받는다. 홈페이지가 1회용 token 을 요구해 막힐 때만 글을 열어
+    // 받는다(글을 열면 조회수가 오른다).
     // 시간 제한(연결 30초, 읽기 한 번마다 90초)은 board_fetch 에 있다.
     let mut session = crate::board_fetch::Session::new()?;
     let mut response = crate::board_fetch::open_installer(&mut session, &update.download)?;

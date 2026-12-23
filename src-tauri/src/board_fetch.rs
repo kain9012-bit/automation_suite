@@ -1,11 +1,13 @@
-//! 설치본 내려받기(1.5.9): 교육청 홈페이지 첨부를 한 접속으로 받는다.
+//! 설치본 내려받기: 교육청 홈페이지 첨부를 받는다.
 //!
-//! 2026-12 홈페이지가 첨부 내려받기를 바꿨다. 첨부 주소(`/board/download.jbe`)는
+//! **첨부 주소에서 바로 받는다.** 글을 열면 그 글 조회수가 PC마다 1씩 오르므로, 바로 받기가
+//! 막혔을 때(파일 대신 안내 화면이 올 때)만 아래 방법으로 글을 연다(1.6.5).
+//!
+//! 2026-12-02 홈페이지가 첨부 내려받기를 바꿨다. 첨부 주소(`/board/download.jbe`)는
 //! 글을 열 때마다 새로 붙는 1회용 `token`과, 그 글을 연 접속의 쿠키(JSESSIONID)가
 //! 같이 있어야 파일을 준다. 아니면 "다운로드 시간이 초과되었거나 현페이지는 다운로드
 //! 1번만 유효합니다" 안내 화면(HTML)을 돌려준다.
-//!
-//! 그래서 첨부를 받을 때는 사람이 브라우저에서 하듯 한다.
+//! 12-07에 다시 없어져 지금은 바로 받아진다. 또 생기면 사람이 브라우저에서 하듯 한다.
 //! 1. 받기 직전에 그 첨부가 달린 글을 연다.
 //! 2. 글에서 방금 token이 붙은 같은 첨부 링크를 찾는다.
 //! 3. 글을 열 때 받은 쿠키를 그대로 실어 바로 받는다.
@@ -196,14 +198,29 @@ pub fn find_attachment(html: &str, page: &Url, file_sid: Option<&str>) -> Result
     }
 }
 
-/// 설치본 응답을 연다. 홈페이지 첨부면 글을 먼저 열어 새 token과 쿠키로 받는다.
+/// 파일 대신 화면(HTML)이 왔는지.
+fn is_html(response: &Response) -> bool {
+    response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.to_ascii_lowercase().starts_with("text/html"))
+}
+
+/// 설치본 응답을 연다. 적힌 주소에서 바로 받고, 홈페이지가 막았을 때만 글을 열어 받는다.
 pub fn open_installer(session: &mut Session, download: &str) -> Result<Response, String> {
     let url = Url::parse(download.trim()).map_err(|_| format!("받을 주소가 올바르지 않습니다: {download}"))?;
+    let page = if is_board_attachment(&url) { board_page_for(&url) } else { None };
+    open_from(session, &url, page.as_ref())
+}
 
-    let (response, _) = if is_board_attachment(&url) {
-        let page = board_page_for(&url).ok_or_else(|| "첨부 주소에서 게시글을 찾지 못했습니다.".to_string())?;
+/// page 는 바로 받기가 막혔을 때 열어 볼 글. 글을 열면 조회수가 오르므로 먼저 열지 않는다.
+fn open_from(session: &mut Session, url: &Url, page: Option<&Url>) -> Result<Response, String> {
+    let (mut response, _) = session.get(url).map_err(|error| format!("설치본을 받지 못했습니다: {error}"))?;
+
+    if let Some(page) = page.filter(|_| !response.status().is_success() || is_html(&response)) {
         let (page_response, page_url) = session
-            .get(&page)
+            .get(page)
             .map_err(|error| format!("게시글을 열지 못했습니다: {error}"))?;
         if !page_response.status().is_success() {
             return Err(format!("게시글을 열지 못했습니다: {}", page_response.status()));
@@ -211,23 +228,15 @@ pub fn open_installer(session: &mut Session, download: &str) -> Result<Response,
         let html = page_response
             .text()
             .map_err(|error| format!("게시글을 읽지 못했습니다: {error}"))?;
-        let file_sid = query_value(&url, "fileSid");
-        let link = find_attachment(&html, &page_url, file_sid.as_deref())?;
-        session.get(&link).map_err(|error| format!("설치본을 받지 못했습니다: {error}"))?
-    } else {
-        session.get(&url).map_err(|error| format!("설치본을 받지 못했습니다: {error}"))?
-    };
+        let link = find_attachment(&html, &page_url, query_value(url, "fileSid").as_deref())?;
+        response = session.get(&link).map_err(|error| format!("설치본을 받지 못했습니다: {error}"))?.0;
+    }
 
     if !response.status().is_success() {
         return Err(format!("설치본을 받지 못했습니다: {}", response.status()));
     }
     // 홈페이지가 파일 대신 안내 화면을 보내면 여기서 알린다(ZIP을 열다 실패하는 것보다 알기 쉽다).
-    let is_html = response
-        .headers()
-        .get(CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.to_ascii_lowercase().starts_with("text/html"));
-    if is_html {
+    if is_html(&response) {
         return Err("홈페이지가 설치본 대신 안내 화면을 보냈습니다. 게시글에서 직접 받아 설치해 주세요.".to_string());
     }
     Ok(response)
@@ -286,5 +295,64 @@ mod tests {
         assert_eq!(session.cookie_header("github.com"), "", "다른 곳에는 보내지 않음");
         session.remember("www.jbe.go.kr", "JSESSIONID=new; Path=/");
         assert_eq!(session.cookie_header("www.jbe.go.kr"), "WMONID=xyz; JSESSIONID=new");
+    }
+    /// 가짜 홈페이지. need_token 이면 글을 연 접속(쿠키)과 token 이 있어야 파일을 준다. 받은 요청을 돌려준다.
+    fn fake_board(need_token: bool) -> (Url, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = Url::parse(&format!("http://{}/board/", listener.local_addr().unwrap())).unwrap();
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut head = String::new();
+                for line in BufReader::new(stream.try_clone().unwrap()).lines() {
+                    let line = line.unwrap();
+                    if line.is_empty() {
+                        break;
+                    }
+                    head.push_str(&line);
+                    head.push('\n');
+                }
+                let path = head.split_whitespace().nth(1).unwrap_or("").to_string();
+                log.lock().unwrap().push(path.clone());
+                let (kind, cookie, body) = if path.contains("view.jbe") {
+                    ("text/html", "Set-Cookie: JSESSIONID=s1; Path=/\r\n", r#"<a href="/board/download.jbe?fileSid=7&amp;token=t1" title="a.zip">a</a>"#)
+                } else if !path.contains("fileSid=7") || (need_token && !(path.contains("token=t1") && head.contains("JSESSIONID=s1"))) {
+                    ("text/html; charset=UTF-8", "", "<script>alert('1번만 유효합니다')</script>")
+                } else {
+                    ("application/octet-stream", "", "PK-file")
+                };
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\n{cookie}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            }
+        });
+        (base, seen)
+    }
+
+    fn fetch(need_token: bool, file: &str, with_page: bool) -> (Result<String, String>, usize) {
+        let (base, seen) = fake_board(need_token);
+        let page = base.join("view.jbe?dataSid=1").unwrap();
+        let got = open_from(&mut Session::new().unwrap(), &base.join(file).unwrap(), with_page.then_some(&page)).map(|r| r.text().unwrap());
+        let views = seen.lock().unwrap().iter().filter(|path| path.contains("view.jbe")).count();
+        (got, views)
+    }
+
+    #[test]
+    fn post_is_not_opened_when_direct_download_works() {
+        assert_eq!(fetch(false, "download.jbe?fileSid=7", true), (Ok("PK-file".to_string()), 0));
+    }
+
+    #[test]
+    fn post_is_opened_once_when_token_is_required_or_file_was_replaced() {
+        assert_eq!(fetch(true, "download.jbe?fileSid=7", true), (Ok("PK-file".to_string()), 1));
+        assert_eq!(fetch(false, "download.jbe?fileSid=3", true), (Ok("PK-file".to_string()), 1), "번호가 바뀐 첨부");
+    }
+
+    #[test]
+    fn html_without_post_is_an_error() {
+        let (got, views) = fetch(true, "download.jbe?fileSid=7", false);
+        assert!(got.unwrap_err().contains("안내 화면"));
+        assert_eq!(views, 0);
     }
 }

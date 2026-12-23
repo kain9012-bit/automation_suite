@@ -190,6 +190,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\print_board_marker.ps1 `
 (fileSid)의 첨부 링크(없으면 하나뿐인 ZIP)를 그 접속의 쿠키로 바로 받는다(`src-tauri/src/board_fetch.rs`).
 표식 형식은 그대로다. 홈페이지가 아닌 주소는 예전처럼 바로 받는다.
 
+12-07에 token이 다시 없어졌다. 글을 열면 그 글 조회수가 PC마다 1씩 오르므로 **1.6.5부터는 첨부 주소에서
+먼저 바로 받고, 파일 대신 안내 화면(HTML)이 올 때만** 위 방법으로 글을 연다. token이 또 생겨도 받는다.
+
 1.5.8 이하를 1.5.9로 올리는 한 번만은 홈페이지에서 받을 수 없으므로, 같은 ZIP을 GitHub 릴리스
 (태그 `dl-1.5.9`, `v`로 시작하지 않아 배포 워크플로가 돌지 않음)에 올리고 표식 주소를
 `https://github.com/.../releases/download/dl-1.5.9/<파일>.zip?download.jbe` 로 적는다.

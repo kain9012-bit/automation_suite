@@ -22,6 +22,16 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.6.5",
+    added: [],
+    changed: [
+      {
+        tool: "공통",
+        items: ["새 버전을 받을 때 배포 게시글을 열지 않고 첨부에서 바로 받기(게시글 조회수가 오르지 않음)"],
+      },
+    ],
+  },
+  {
     version: "1.6.4",
     added: [],
     changed: [
