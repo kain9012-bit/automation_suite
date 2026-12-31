@@ -182,15 +182,68 @@
     .sheet{position:relative;background:#fff;box-shadow:0 2px 10px rgba(15,23,42,.18);overflow:hidden;}
     .sheet + .sheet{margin-top:8mm;}
     .sheet .page-no{right:4mm;bottom:1.2mm;}
+    .pages.two{display:grid;grid-template-columns:repeat(2,max-content);gap:8mm;}
+    .pages.two .sheet{margin-top:0;}
     .label{position:absolute;overflow:visible;}
     .label svg{display:block;overflow:visible;}
     .label.skip{display:flex;align-items:center;justify-content:center;border:0.3mm dashed #cbd5e1;color:#9ca3af;font-size:4mm;}
 
+    /* 서식 고르기: 라벨 그림을 보고 누른다 */
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;}
+    .card{position:relative;display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;align-items:center;min-height:150px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--ink);text-align:left;cursor:pointer;}
+    .card:hover{border-color:#8ab4f8;background:var(--head-bg);}
+    .card:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+    .card.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand);background:var(--brand-soft);}
+    .card .thumb{width:88px;height:126px;display:flex;align-items:center;justify-content:center;background:#fff;box-shadow:0 1px 5px rgba(15,23,42,.18);padding:3px;}
+    .card .thumb svg{width:100%;height:100%;display:block;overflow:visible;}
+    .card strong{display:block;font-size:14px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere;}
+    .card.on strong{color:var(--brand);}
+    .card small{display:block;margin-top:5px;font-size:12px;line-height:1.55;color:var(--muted);word-break:keep-all;}
+    .card .using{display:inline-block;margin-top:7px;padding:2px 8px;border-radius:10px;background:var(--brand);color:#fff;font-size:11px;font-weight:600;}
+    .card .rm{position:absolute;top:8px;right:8px;width:26px;height:26px;display:grid;place-items:center;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--muted);font-size:14px;line-height:1;cursor:pointer;}
+    .card:has(.rm) strong{padding-right:26px;}
+    .card .rm:hover{background:var(--bad-bg);color:var(--bad-text);border-color:var(--bad-line);}
+    .card.add{border-style:dashed;border-color:var(--brand-line);}
+    .card.add .thumb{box-shadow:none;border:1px dashed var(--brand-line);background:var(--brand-soft);color:var(--brand);font-size:34px;font-weight:300;}
+
+    .bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 12px;border:1px solid var(--brand-line);border-radius:var(--radius);background:#f3f8fe;}
+    .bulk.opts-row{margin-top:12px;border-color:var(--border);background:var(--head-bg);}
+    .bulk .fld{display:flex;align-items:center;gap:8px;}
+    .bulk .fld > span{font-size:12px;font-weight:600;color:var(--label);white-space:nowrap;}
+    .bulk [hidden]{display:none;}
+    .panel-tpl details.box{margin-top:12px;}
+    .sum-note{font-size:12px;font-weight:400;color:var(--muted);}
+
+    /* 상자가 많으면 표 안에서 굴려 미리보기가 너무 멀어지지 않게 한다 */
+    #tableWrap{max-height:max(340px,62vh);overflow:auto;}
+    #tableWrap thead th{position:sticky;top:0;z-index:2;}
+    .add-row{width:100%;height:40px;margin-top:8px;border:1px dashed var(--brand-line);border-radius:var(--radius);background:#fff;color:var(--brand);font-size:13px;font-weight:600;cursor:pointer;}
+    .add-row:hover{background:var(--brand-soft);}
+    table.rows .todo{border-color:#e7b85c;background:#fffaf0;}
+    table.rows tr.now td{background:var(--brand-soft);}
+
+    .pv-hint{margin:-4px 0 10px;}
+    .msgs li{list-style:none;}
+    .msgs.soft{border-color:#edd3a0;background:#fffaf0;color:#7a5200;}
+    .msgs button{border:0;background:none;padding:0 2px;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+    .start{display:flex;align-items:center;gap:8px;}
+    .start > span{font-size:12px;font-weight:600;color:var(--label);}
+    .start-grid{display:grid;gap:2px;}
+    .start-grid button{min-width:24px;height:17px;padding:0 4px;border:1px solid var(--border);border-radius:3px;background:#fff;color:var(--muted);font-size:10px;line-height:1;cursor:pointer;}
+    .start-grid button:hover{border-color:#8ab4f8;}
+    .start-grid button.skip{background:#eef1f5;color:#b6bec9;}
+    .start-grid button.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700;}
+    .label:not(.skip){cursor:pointer;}
+    .label:not(.skip):hover{outline:0.6mm solid rgba(0,86,184,.55);outline-offset:0.8mm;}
+    .empty .actions{justify-content:center;margin-top:14px;}
+    .drop{position:fixed;inset:12px;z-index:70;display:none;align-items:center;justify-content:center;border:3px dashed var(--brand);border-radius:12px;background:rgba(228,239,251,.92);color:var(--brand);font-size:18px;font-weight:700;pointer-events:none;}
+    .drop.show{display:flex;}
+
     @media print {
       html, body { height:auto; margin:0; padding:0; background:#fff; }
-      header, .panel-input, .panel-tpl, .pv-head, .msgs, .toast, .page-no, .label.skip { display:none !important; }
+      header, .panel-input, .panel-tpl, .pv-head, .pv-hint, .drop, .msgs, .toast, .page-no, .label.skip { display:none !important; }
       .app, .panel.panel-preview, .stage { display:block; max-width:none; width:auto; height:auto; margin:0; padding:0; border:0; box-shadow:none; background:none; overflow:visible; }
-      .pages { zoom:1 !important; width:auto; margin:0; }
+      .pages, .pages.two { display:block; zoom:1 !important; width:auto; margin:0; }
       .sheet { margin:0 !important; box-shadow:none; overflow:hidden; break-after:page; page-break-after:always; }
       .sheet:last-child { break-after:auto; page-break-after:auto; }
       * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -230,54 +283,73 @@
   <div class="app">
     <header>
       <h1><span class="logo-badge">B</span>보존상자 라벨 생성 도구(v1.0)</h1>
-      <p>상자마다 담긴 기록물을 표에 입력하면, 고른 서식의 라벨을 A4에 여러 장씩 놓아 실제 크기로 인쇄하거나 PDF로 저장합니다.</p>
+      <p>서식을 고르고 상자마다 담긴 기록물을 적으면, 라벨을 A4에 맞춰 실제 크기로 인쇄하거나 PDF로 저장합니다.</p>
     </header>
+
+    <section class="panel panel-tpl">
+      <div class="panel-head"><div class="panel-title">1. 서식 고르기</div></div>
+      <div class="cards" id="cards" data-tour="tpl-cards"></div>
+      <input type="file" id="tplFile" accept=".hwpx,.hwp" hidden />
+      <div class="bulk opts-row">
+        <label class="fld" id="orgRow"><span>라벨에 넣을 기관명</span><input id="org" type="text" placeholder="예: ○○초등학교" autocomplete="off" style="width:240px" /></label>
+        <label class="fld"><span>목록 앞 표시</span><select id="bullet" style="width:150px"></select></label>
+        <label class="opt" id="markRow"><input type="checkbox" id="mark" />값 앞에 ▣ 표시</label>
+      </div>
+      <details class="box" id="tplEdit" data-tour="tpl-edit">
+        <summary>서식 세부 조정<span class="sum-note">칸에 넣을 항목, 글꼴, 글자 크기를 바꿀 때만 여세요</span></summary>
+        <div class="box-body">
+          <div class="editor-wrap" id="editorWrap"><div class="editor" id="editor"></div></div>
+          <div class="editor-hint">라벨에서 칸을 누르면 그 칸에 넣을 항목을 아래에서 고를 수 있습니다. 글자가 칸보다 길면 들어가도록 자동으로 줄어듭니다.</div>
+          <table class="fields">
+            <colgroup><col style="width:64px" /><col /><col style="width:190px" /><col style="width:190px" /><col style="width:96px" /><col style="width:64px" /></colgroup>
+            <thead><tr><th class="c">번호</th><th>서식에 적힌 글자</th><th class="sel">넣을 항목</th><th class="sel">글꼴</th><th class="in">크기(pt)</th><th class="c">작업</th></tr></thead>
+            <tbody id="fieldRows"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
 
     <section class="panel panel-input">
       <div class="panel-head">
-        <div class="panel-title">1. 상자 목록</div>
+        <div class="panel-title">2. 상자 목록<span class="meta" id="rowMeta"></span></div>
         <div class="actions" data-tour="rows-actions">
-          <button type="button" class="btn btn-ghost" id="addRow">행 추가</button>
-          <button type="button" class="btn btn-ghost" id="sample">샘플</button>
-          <button type="button" class="btn btn-ghost" id="xlsxDown">양식 다운로드</button>
           <button type="button" class="btn btn-ghost" id="xlsxUp">엑셀 업로드</button>
           <input type="file" id="xlsxFile" accept=".xlsx,.xlsm,.xls" hidden />
+          <button type="button" class="btn btn-ghost" id="xlsxDown">양식 다운로드</button>
+          <button type="button" class="btn btn-ghost" id="sample">샘플</button>
           <button type="button" class="btn btn-danger" id="clearRows">전체 지우기</button>
           <button type="button" class="btn btn-primary" id="print1">인쇄 / PDF 저장</button>
         </div>
       </div>
 
-      <div class="bars" data-tour="bars">
-        <div class="bar">
-          <span class="bar-title">공통</span>
-          <label class="unit"><span>기관명</span><input id="org" type="text" placeholder="예: ○○초등학교" autocomplete="off" /></label>
-          <div class="unit"><span>상자번호</span><button type="button" class="btn btn-ghost" id="autoNo" title="상자번호가 빈 행에 보존기간-생산연도-일련번호로 매깁니다">빈칸 자동 매기기</button></div>
-        </div>
-        <div class="bar">
-          <span class="bar-title">모든 행에 적용</span>
-          <div class="unit"><span>보존기간</span><select id="bulkKeep"></select><button type="button" class="btn btn-ghost" data-bulk="keep">적용</button></div>
-          <div class="unit"><span>생산연도</span><input id="bulkYear" type="text" autocomplete="off" /><button type="button" class="btn btn-ghost" data-bulk="year">적용</button></div>
-          <div class="unit"><span>관리부서</span><input id="bulkDept" type="text" autocomplete="off" /><button type="button" class="btn btn-ghost" data-bulk="dept">적용</button></div>
-        </div>
+      <div class="bulk" data-tour="bars">
+        <span class="bar-title">모든 상자에 한꺼번에</span>
+        <label class="fld"><span>보존기간</span><select id="bulkKeep" style="width:96px"></select></label>
+        <label class="fld"><span>생산연도</span><input id="bulkYear" type="text" autocomplete="off" placeholder="예: 2025" style="width:100px" /></label>
+        <label class="fld"><span>관리부서</span><input id="bulkDept" type="text" autocomplete="off" placeholder="예: 행정실" style="width:140px" /></label>
+        <button type="button" class="btn btn-ghost" id="bulkGo">적은 값 넣기</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" id="autoNo" title="상자번호가 빈 상자에 보존기간-생산연도-일련번호(예: 5년-2025-001)를 매깁니다">상자번호 자동 매기기</button>
       </div>
 
-      <div class="hint">엑셀·한셀에서 복사한 표를 그대로 붙여넣을 수 있습니다 · 기록물 목록은 한 줄에 하나씩 적으세요 · 인쇄할 행을 체크하세요</div>
-      <div class="table-wrap" data-tour="rows">
+      <div class="hint">기록물 목록은 한 줄에 하나씩 적으세요. 엑셀·한셀에서 복사한 표를 그대로 붙여넣거나, 엑셀 파일을 끌어다 놓아도 됩니다.</div>
+      <div class="table-wrap" id="tableWrap" data-tour="rows">
         <table class="rows">
           <colgroup><col style="width:52px" /><col style="width:44px" /><col style="width:172px" /><col style="width:96px" /><col style="width:100px" /><col style="width:130px" /><col /><col style="width:30%" /><col style="width:88px" /></colgroup>
           <thead>
             <tr>
-              <th class="c"><input type="checkbox" id="checkAll" aria-label="모든 행 인쇄" /></th>
+              <th class="c" title="체크한 상자만 인쇄합니다"><input type="checkbox" id="checkAll" aria-label="모든 상자 인쇄" /></th>
               <th class="c">번호</th><th class="in">상자번호</th><th class="in">보존기간</th><th class="in">생산연도</th><th class="in">관리부서</th><th class="in">업무명</th><th class="in">기록물 목록</th><th class="c">작업</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
+      <button type="button" class="add-row" id="addRow">+ 상자 추가</button>
 
       <div class="more">
         <details class="box" id="jobsBox" data-tour="jobs">
-          <summary>저장한 작업</summary>
+          <summary>저장한 작업<span class="sum-note">입력한 내용은 자동으로 남습니다. 여러 목록을 따로 보관할 때 쓰세요</span></summary>
           <div class="box-body">
             <div class="line">
               <select id="jobList"></select>
@@ -290,49 +362,22 @@
       </div>
     </section>
 
-    <section class="panel panel-tpl">
-      <div class="panel-head">
-        <div class="panel-title">2. 서식</div>
-        <div class="actions">
-          <button type="button" class="btn btn-ghost" id="tplImport" data-tour="tpl-import">우리 학교 서식 불러오기</button>
-          <input type="file" id="tplFile" accept=".hwpx,.hwp" hidden />
-        </div>
-      </div>
-      <div class="tpl">
-        <div class="tpl-side" data-tour="tpl-side">
-          <div class="field-row"><span>서식</span><div class="pick"><select id="tplList" aria-label="서식"></select><button type="button" class="btn btn-danger" id="tplDelete">삭제</button></div></div>
-          <div class="field-row"><span>크기</span><span class="static" id="fixedSize"></span></div>
-          <div class="side-sep"></div>
-          <div class="field-row"><span>목록 앞</span><select id="bullet" aria-label="기록물 목록 앞 표시"></select></div>
-          <div class="field-row"><span>시작 칸</span><select id="start" aria-label="첫 장에서 라벨을 놓기 시작할 칸"></select></div>
-          <div class="field-row" id="markRow"><span>기호</span><span class="opts"><label class="opt"><input type="checkbox" id="mark" />값 앞에 ▣ 표시</label></span></div>
-          <div class="side-info" id="sizeInfo"></div>
-        </div>
-        <div>
-          <div class="editor-wrap" id="editorWrap" data-tour="tpl-editor"><div class="editor" id="editor"></div></div>
-          <div class="editor-hint">칸을 누르면 그 칸에 넣을 항목을 고를 수 있습니다. 글자가 칸보다 길면 들어가도록 자동으로 줄어듭니다.</div>
-          <table class="fields" data-tour="tpl-fields">
-            <colgroup><col style="width:64px" /><col /><col style="width:190px" /><col style="width:190px" /><col style="width:96px" /><col style="width:64px" /></colgroup>
-            <thead><tr><th class="c">번호</th><th>서식에 적힌 글자</th><th class="sel">넣을 항목</th><th class="sel">글꼴</th><th class="in">크기(pt)</th><th class="c">작업</th></tr></thead>
-            <tbody id="fieldRows"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
     <section class="panel panel-preview">
       <div class="panel-head pv-head">
         <div class="panel-title">3. 미리보기<span class="meta" id="pvMeta"></span></div>
         <div class="actions" data-tour="pv-actions">
+          <div class="start" id="startBox" title="쓰다 남은 라벨지에 이어서 인쇄할 때, 첫 라벨을 놓을 칸을 누르세요"><span>첫 라벨 자리</span><div class="start-grid" id="startGrid"></div></div>
           <div class="seg" id="zoomSeg"><button type="button" data-zoom="fit" class="on">화면 맞춤</button><button type="button" data-zoom="1">실제 크기</button></div>
           <button type="button" class="btn btn-primary" id="print2">인쇄 / PDF 저장</button>
         </div>
       </div>
+      <div class="hint pv-hint">라벨을 누르면 그 상자를 입력하는 줄로 이동합니다. 인쇄 창의 배율은 100%(기본값)로 두어야 실제 크기로 나옵니다.</div>
       <ul class="msgs" id="msgs"></ul>
       <div class="stage" id="stage" data-tour="pv-stage"><div class="pages" id="pages"></div></div>
     </section>
   </div>
 
+  <div class="drop" id="drop">여기에 놓으세요 (엑셀: 상자 목록 · 한글 hwpx: 우리 학교 서식)</div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -757,7 +802,7 @@
   // ---------- 기본 서식 ----------
   // b-office: 전북교육청 「학교기록관리 매뉴얼」 각종서식의 라벨서식(칸 크기·색을 원본 hwp 에서 잼, 기관명은 지금 이름)
   // b-list:   기록물 목록 칸이 따로 있는 9cm × 13.7cm 라벨(가로 3+6cm, 위 5줄 1.56cm, 목록 5.93cm 한 칸)
-  var BUILTINS = [['b-office', '도교육청 서식 (색상띠)'], ['b-list', '기록물 목록 칸 서식']];
+  var BUILTINS = [['b-office', '도교육청 서식', '보존기간별 색상띠\n학교기록관리 매뉴얼'], ['b-list', '기록물 목록 칸 서식', '목록 칸이 따로 있음\n흑백 인쇄용']];
   function line(w) { return w ? { type: 'SOLID', w: w, color: '#000000' } : { type: 'NONE', w: 0, color: '#000000' }; }
   function textRun(t, font, size, bold) { return { t: t, lead: '', core: t, trail: '', font: font, size: size, color: '#000000', bold: !!bold, italic: false, ratio: 100, sp: 0, ul: false }; }
   function para(align, ls, run) { return { align: align, ml: 0, mr: 0, ls: { type: 'PERCENT', val: ls }, runs: [run], base: run }; }
@@ -1099,23 +1144,26 @@
   var HOLD = { box: '예: 5년-2025-001', year: '예: 2025', dept: '예: 행정실', work: '예: 학교회계 지출', items: '예: 지출증빙서(3월)' };
   function buildRow(r, i) {
     var tr = el('tr'), x = { tr: tr };
-    var chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = r.out; chk.setAttribute('aria-label', (i + 1) + '행 인쇄');
+    var chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = r.out; chk.setAttribute('aria-label', (i + 1) + '번 상자 인쇄');
     chk.addEventListener('change', function () { r.out = chk.checked; tr.classList.toggle('off', !r.out); syncCheckAll(); schedule(); });
     x.num = el('span', 'no', String(i + 1));
     COLS.forEach(function (k) {
       var multi = k === 'work' || k === 'items', n;
       if (k === 'keep') n = keepSelect(r.keep);
       else { n = document.createElement(multi ? 'textarea' : 'input'); if (multi) n.rows = 1; else n.type = 'text'; n.value = r[k]; n.autocomplete = 'off'; n.spellcheck = false; if (i === 0) n.placeholder = HOLD[k]; }
-      n.dataset.key = k; n.setAttribute('aria-label', (i + 1) + '행 ' + COL_LABELS[k]);
+      n.dataset.key = k; n.setAttribute('aria-label', (i + 1) + '번 상자 ' + COL_LABELS[k]);
       n.addEventListener(k === 'keep' ? 'change' : 'input', function () { r[k] = n.value; if (multi) grow(n); schedule(); if (i === firstRowIndex()) scheduleEditor(); });
+      if (k === 'keep' || k === 'year') n.addEventListener('change', function () { followBox(r, x); });
+      n.addEventListener('focus', function () { markRowNow(i); });
       x[k] = n;
     });
-    var copy = el('button', 'btn btn-icon', '⧉'); copy.type = 'button'; copy.title = '행 복제'; copy.setAttribute('aria-label', (i + 1) + '행 복제');
-    copy.addEventListener('click', function () { if (full(1)) return; remember(); state.rows.splice(i + 1, 0, Object.assign({}, r, { box: '' })); buildTable(); schedule(); focusCell(i + 1, 'box'); toast((i + 2) + '행에 복제했습니다. 상자번호는 비워 두었습니다.'); });
-    var del = el('button', 'btn btn-icon del', '×'); del.type = 'button'; del.title = '행 삭제'; del.setAttribute('aria-label', (i + 1) + '행 삭제');
+    x.was = clean(r.keep) + '-' + yearOf(r);
+    var copy = el('button', 'btn btn-icon', '⧉'); copy.type = 'button'; copy.title = '이 상자 복제'; copy.setAttribute('aria-label', (i + 1) + '번 상자 복제');
+    copy.addEventListener('click', function () { if (full(1)) return; remember(); state.rows.splice(i + 1, 0, Object.assign({}, r, { box: nextBox(r.box) })); buildTable(); schedule(); focusCell(i + 1, 'box'); toast((i + 2) + '번에 복제했습니다.'); });
+    var del = el('button', 'btn btn-icon del', '×'); del.type = 'button'; del.title = '이 상자 삭제'; del.setAttribute('aria-label', (i + 1) + '번 상자 삭제');
     del.addEventListener('click', function () {
-      if (state.rows.length < 2) { toast('행이 하나뿐이라 지울 수 없습니다.'); return; }
-      remember(); state.rows.splice(i, 1); buildTable(); schedule(); scheduleEditor(); toast((i + 1) + '행을 지웠습니다. (Ctrl+Z 되돌리기)');
+      if (state.rows.length < 2) { toast('상자가 하나뿐이라 지울 수 없습니다.'); return; }
+      remember(); state.rows.splice(i, 1); buildTable(); schedule(); scheduleEditor(); toast((i + 1) + '번 상자를 지웠습니다. (Ctrl+Z 되돌리기)');
     });
     var ops = el('div', 'ops'); ops.append(copy, del);
     tr.append(cell(chk, 'c'), cell(x.num, 'c')); COLS.forEach(function (k) { tr.appendChild(cell(x[k])); }); tr.appendChild(cell(ops, 'c'));
@@ -1132,6 +1180,13 @@
     var list = Array.prototype.slice.call($('rows').querySelectorAll('[data-key]')), at = list.indexOf(target);
     if (list[at + 1]) list[at + 1].focus();
   }
+  function markRowNow(i) { rowEls.forEach(function (x, k) { x.tr.classList.toggle('now', k === i); }); }
+  function goRow(i, key) {   // 미리보기·안내에서 그 상자를 입력하는 줄로
+    var x = rowEls[i]; if (!x) return;
+    var wrap = $('tableWrap'); wrap.scrollTop += x.tr.getBoundingClientRect().top - wrap.getBoundingClientRect().top - 44;
+    var top = wrap.getBoundingClientRect().top; window.scrollBy(0, top - 60);
+    x[key || 'work'].focus({ preventScroll: true }); markRowNow(i);
+  }
   function focusCell(i, key) { var x = rowEls[i]; if (x && x[key]) { x[key].focus(); if (x[key].select) x[key].select(); } }
   function hasContent(r) { return COLS.some(function (k) { return clean(r[k]); }); }
   // 인쇄할 상자: 관리부서·보존기간·연도만 이어받은 빈 행은 뺀다
@@ -1142,13 +1197,29 @@
     var n = state.rows.filter(function (r) { return r.out; }).length, all = $('checkAll');
     all.checked = n === state.rows.length; all.indeterminate = n > 0 && n < state.rows.length;
   }
-  function full(n) { if (state.rows.length + n <= MAX_ROWS) return false; toast('행은 ' + MAX_ROWS + '개까지 만들 수 있습니다.'); return true; }
+  function full(n) { if (state.rows.length + n <= MAX_ROWS) return false; toast('상자는 ' + MAX_ROWS + '개까지 만들 수 있습니다.'); return true; }
+  // 앞 상자번호의 끝 숫자를 하나 올린다(5년-2025-001 → 002, 건축공사(4) → (5)). 이미 있는 번호는 건너뛴다.
+  function nextBox(v) {
+    var m = /^(.*?)(\d+)(\D*)$/.exec(clean(v)), have = {}; if (!m) return '';
+    state.rows.forEach(function (r) { have[clean(r.box)] = 1; });
+    for (var n = parseInt(m[2], 10) + 1, i = 0; i <= MAX_ROWS; i++, n++) { var t = m[1] + ('0000000000' + n).slice(-Math.max(m[2].length, String(n).length)) + m[3]; if (!have[t]) return t; }
+    return '';
+  }
+  function yearOf(r) { var m = /(19|20)\d{2}/.exec(r.year); return m ? m[0] : ''; }
+  function maxNo(key, except) { var top = 0; state.rows.forEach(function (r) { var b = clean(r.box); if (r !== except && b.indexOf(key + '-') === 0 && /^\d+$/.test(b.slice(key.length + 1))) top = Math.max(top, parseInt(b.slice(key.length + 1), 10)); }); return top; }
+  function boxNo(key, n) { return key + '-' + ('00' + n).slice(-Math.max(3, String(n).length)); }
+  // 보존기간·연도를 바꾸면 그 값으로 매긴 상자번호도 따라 바꾼다. 직접 지은 번호는 건드리지 않는다.
+  function followBox(r, x) {
+    var was = x.was, now = clean(r.keep) + '-' + yearOf(r); x.was = now;
+    if (was === now || !clean(r.keep) || !yearOf(r) || clean(r.box).indexOf(was + '-') !== 0 || !/^\d+$/.test(clean(r.box).slice(was.length + 1))) return;
+    r.box = x.box.value = boxNo(now, maxNo(now, r) + 1); schedule(); scheduleEditor(); toast('상자번호도 ' + r.box + '(으)로 바꿨습니다.');
+  }
   // 새 줄은 마지막 줄의 보존기간·생산연도·관리부서를 이어받는다(같은 보존기간·연도끼리 상자에 담으므로)
   function addRow() {
     if (full(1)) return;
     var last = state.rows[state.rows.length - 1];
-    remember(); state.rows.push(newRow(last ? { keep: last.keep, year: last.year, dept: last.dept } : {})); buildTable(); schedule();
-    focusCell(state.rows.length - 1, 'box');
+    remember(); state.rows.push(newRow(last ? { box: nextBox(last.box), keep: last.keep, year: last.year, dept: last.dept } : {})); buildTable(); schedule();
+    var at = state.rows.length - 1; focusCell(at, state.rows[at].box ? 'work' : 'box'); rowEls[at].tr.scrollIntoView({ block: 'nearest' });
   }
   // 엑셀에서 복사한 글자를 칸으로 나눈다. 칸 안에서 줄을 바꾼 것은 큰따옴표로 묶여 온다.
   function parseTsv(text) {
@@ -1190,31 +1261,28 @@
       if (items) r.items = items.join('\n');
     });
     buildTable(); schedule(); scheduleEditor();
-    toast(lines.length + '행 · ' + cells + '칸을 붙여넣었습니다.');
+    toast('상자 ' + lines.length + '개를 붙여넣었습니다.');
   }
   function headKey(c) {
     var h = squash(c).toLowerCase(), n = h.replace(/\(.*\)$/, '').replace(/\d+$/, '');   // '기록물목록 3' 도 기록물 목록
     return COLS.filter(function (k) { return COL_ALIASES[k].some(function (a) { return a === h || (k === 'items' && a === n); }); })[0] || null;
   }
-  function bulk(key) {
-    var input = { keep: $('bulkKeep'), year: $('bulkYear'), dept: $('bulkDept') }[key], v = clean(input.value);
+  function bulk() {   // 적은 값만 넣는다(비워 둔 항목은 그대로)
+    var v = { keep: $('bulkKeep').value, year: clean($('bulkYear').value), dept: clean($('bulkDept').value) }, ks = Object.keys(v).filter(function (k) { return v[k]; });
+    if (!ks.length) { toast('넣을 보존기간·생산연도·관리부서를 먼저 적으세요.'); return; }
     remember();
-    state.rows.forEach(function (r) { r[key] = v; });
+    state.rows.forEach(function (r) { ks.forEach(function (k) { r[k] = v[k]; }); });
     buildTable(); schedule(); scheduleEditor();
-    toast(COL_LABELS[key] + '을(를) ' + state.rows.length + '개 행에 ' + (v ? '적용' : '비움') + '했습니다.');
+    toast(ks.map(function (k) { return COL_LABELS[k]; }).join('·') + ' 값을 상자 ' + state.rows.length + '개에 넣었습니다. (Ctrl+Z 되돌리기)');
   }
   // 상자번호가 빈 행에 보존기간-생산연도-일련번호(예: 영구-2020-001)로 매긴다. 같은 보존기간·연도의 가장 큰 번호 다음부터.
   function autoNumber() {
-    var max = {}, done = 0, skip = [], targets = [], yearOf = function (r) { var m = /(19|20)\d{2}/.exec(r.year); return m ? m[0] : ''; };
-    state.rows.forEach(function (r, i) {
-      var m = /^(.+-(?:19|20)\d{2})-(\d+)$/.exec(clean(r.box)); if (m) max[m[1]] = Math.max(max[m[1]] || 0, parseInt(m[2], 10));
-      if (clean(r.box) || !isBox(r)) return;
-      if (!clean(r.keep) || !yearOf(r)) skip.push(i + 1); else targets.push(r);
-    });
+    var skip = [], targets = [];
+    state.rows.forEach(function (r, i) { if (clean(r.box) || !isBox(r)) return; if (!clean(r.keep) || !yearOf(r)) skip.push(i + 1); else targets.push(r); });
     if (targets.length) remember();
-    targets.forEach(function (r) { var k = clean(r.keep) + '-' + yearOf(r); max[k] = (max[k] || 0) + 1; r.box = k + '-' + ('00' + max[k]).slice(-Math.max(3, String(max[k]).length)); done++; });
-    if (done) { buildTable(); schedule(); scheduleEditor(); }
-    toast((done ? done + '개 행에 상자번호를 매겼습니다.' : skip.length ? '매기지 못했습니다.' : '상자번호가 빈 행이 없습니다.') + (skip.length ? '\n보존기간이나 생산연도가 없는 행: ' + skip.join(', ') : ''));
+    targets.forEach(function (r) { var k = clean(r.keep) + '-' + yearOf(r); r.box = boxNo(k, maxNo(k, r) + 1); });
+    if (targets.length) { buildTable(); schedule(); scheduleEditor(); }
+    toast((targets.length ? '상자 ' + targets.length + '개에 번호를 매겼습니다.' : skip.length ? '번호를 매기지 못했습니다.' : '상자번호가 빈 상자가 없습니다.') + (skip.length ? '\n보존기간이나 생산연도를 먼저 적어 주세요: ' + rowList(skip) + '번' : ''));
   }
 
   // ---------- 되돌리기 ----------
@@ -1278,7 +1346,7 @@
   }
   function uploadXlsx(file) {
     if (!file || !xlsxReady()) return;
-    if (!/\.(xlsx|xlsm|xls)$/i.test(file.name)) { toast('엑셀 파일(.xlsx, .xlsm, .xls)만 올릴 수 있습니다.'); return; }
+    if (!/\.(xlsx|xlsm|xls)$/i.test(file.name)) { toast('엑셀(.xlsx, .xlsm, .xls)이나 한글(.hwpx) 파일만 쓸 수 있습니다.'); return; }
     var reader = new FileReader();
     reader.onload = function () {
       try {
@@ -1290,7 +1358,7 @@
         var before = hasInput() ? state.rows : [], room = MAX_ROWS - before.length;
         state.rows = before.concat(found.slice(0, room));
         buildTable(); schedule(); scheduleEditor();
-        toast(Math.min(found.length, room) + '개 상자를 추가했습니다.' + (found.length > room ? '\n행은 ' + MAX_ROWS + '개까지라 ' + (found.length - room) + '개는 넣지 못했습니다.' : ''));
+        toast(Math.min(found.length, room) + '개 상자를 추가했습니다.' + (found.length > room ? '\n상자는 ' + MAX_ROWS + '개까지라 ' + (found.length - room) + '개는 넣지 못했습니다.' : ''));
       } catch (e) { toast('엑셀 파일을 읽지 못했습니다.'); }
     };
     reader.readAsArrayBuffer(file);
@@ -1309,9 +1377,9 @@
         res.templates.forEach(function (t) { dbPut(t); });
         state.tpl = res.templates[0].id; selSlot = -1;
         var notes = [res.templates.length > 1 ? '서식 ' + res.templates.length + '개를 불러왔습니다.' : '서식을 불러왔습니다.'];
-        notes.push(res.found ? '칸마다 들어간 항목이 맞는지 확인하세요.' : '상자번호·업무명 칸을 찾지 못했습니다. 서식에서 칸을 눌러 넣을 항목을 골라 주세요.');
+        notes.push(res.found ? '미리보기에서 칸이 맞는지 확인하고, 다르면 [서식 세부 조정]에서 고치세요.' : '상자번호·업무명 칸을 찾지 못했습니다. 서식에서 칸을 눌러 넣을 항목을 골라 주세요.');
         if (res.flags.objects) notes.push('표 밖의 그리기 개체·글상자는 가져오지 않습니다.');
-        renderTplList(); showTplSide(); renderEditor(); schedule();
+        $('tplEdit').open = !res.found || $('tplEdit').open; renderTplList(); showTplSide(); renderEditor(); schedule();
         toast(notes.join('\n'));
       }).catch(function (e) {
         toast(e && e.message === 'noTable' ? '이 문서에서 표를 찾지 못했습니다. 라벨 서식이 표로 되어 있어야 합니다.' : '한글 파일을 읽지 못했습니다.');
@@ -1319,37 +1387,48 @@
     };
     reader.readAsArrayBuffer(file);
   }
-  function deleteTpl() {
-    var t = currentTpl(); if (t.kind !== 'hwpx') return;
+  function deleteTpl(t) {
     if (!window.confirm('"' + t.name + '" 서식을 삭제할까요?')) return;
     imported = imported.filter(function (x) { return x.id !== t.id; });
     dbDel(t.id);
-    state.tpl = imported.length ? imported[imported.length - 1].id : 'b-office'; selSlot = -1;
-    renderTplList(); showTplSide(); renderEditor(); schedule(); toast('삭제했습니다.');
+    if (state.tpl === t.id) state.tpl = 'b-office';
+    selSlot = -1; renderTplList(); showTplSide(); renderEditor(); schedule(); toast('삭제했습니다.');
   }
+  function pickTpl(id) { state.tpl = id; selSlot = -1; renderTplList(); showTplSide(); renderEditor(); schedule(); }
   function renderTplList() {
-    var sel = $('tplList'); sel.textContent = '';
-    var g1 = el('optgroup'); g1.label = '기본 서식';
-    BUILTINS.forEach(function (b) { var op = el('option', '', b[1]); op.value = b[0]; g1.appendChild(op); });
-    sel.appendChild(g1);
-    if (imported.length) {
-      var g2 = el('optgroup'); g2.label = '불러온 우리 학교 서식';
-      imported.forEach(function (t) { var op = el('option', '', t.name); op.value = t.id; g2.appendChild(op); });
-      sel.appendChild(g2);
-    }
     if (!imported.some(function (t) { return t.id === state.tpl; }) && !BUILTINS.some(function (b) { return b[0] === state.tpl; })) state.tpl = 'b-office';
-    sel.value = state.tpl;
+    var area = $('cards'), focused = area.contains(document.activeElement); area.textContent = '';
+    var card = function (cls, thumb, name, lines) {
+      var c = el('div', 'card' + cls), th = el('div', 'thumb'), tx = el('div'); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', name);
+      th.append(thumb); tx.appendChild(el('strong', '', name)); lines.forEach(function (l) { tx.appendChild(el('small', '', l)); });
+      c.append(th, tx); c.addEventListener('keydown', function (ev) { if (ev.target === c && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); c.click(); } });
+      area.appendChild(c); return c;
+    };
+    BUILTINS.map(function (b) { return [builtin(b[0]), b[2].split('\n')]; }).concat(imported.map(function (t) { return [t, ['불러온 우리 학교 서식', fmt1(t.w / 10) + ' × ' + fmt1(t.h / 10) + 'cm']]; })).forEach(function (x) {
+      var t = x[0], on = t.id === state.tpl, c = card(on ? ' on' : '', faceSvg(t, newRow(SAMPLE[0])).svg, t.name, x[1]);
+      c.dataset.id = t.id; c.setAttribute('aria-pressed', String(on));
+      if (on) { c.lastChild.appendChild(el('span', 'using', '사용 중')); if (focused) c.focus({ preventScroll: true }); }
+      c.addEventListener('click', function () { if (t.id !== state.tpl) pickTpl(t.id); });
+      if (t.kind === 'hwpx') { var rm = el('button', 'rm', '×'); rm.type = 'button'; rm.title = '이 서식 삭제'; rm.setAttribute('aria-label', t.name + ' 서식 삭제'); rm.addEventListener('click', function (ev) { ev.stopPropagation(); deleteTpl(t); }); c.appendChild(rm); }
+    });
+    var add = card(' add', '+', '우리 학교 서식 추가', ['쓰던 한글 라벨 올리기', 'hwpx 파일']);
+    add.id = 'tplImport'; add.addEventListener('click', function () { $('tplFile').click(); });
   }
   function showTplSide() {
-    var t = currentTpl(), L = plan(t), st = $('start');
-    $('tplDelete').disabled = t.kind === 'builtin';
+    var t = currentTpl();
+    $('orgRow').hidden = !t.slots.some(function (s) { return s.field === 'org'; });
     $('markRow').hidden = t.id !== 'b-list';
-    $('fixedSize').textContent = '가로 ' + fmt1(t.w) + ' × 세로 ' + fmt1(t.h) + 'mm';
-    st.textContent = '';
-    for (var i = 1; i <= L.per; i++) { var op = el('option', '', i === 1 ? '1번 칸 (처음부터)' : i + '번 칸'); op.value = String(i); st.appendChild(op); }
-    if (prefs.start > L.per) prefs.start = 1;
-    st.value = String(prefs.start); st.disabled = L.per < 2;
     $('bullet').value = prefs.bullet; $('mark').checked = prefs.mark;
+  }
+  // 첫 라벨을 놓을 자리: 종이 모양 그대로의 작은 칸을 누른다
+  function drawStart(L) {
+    var g = $('startGrid'); g.textContent = ''; g.style.gridTemplateColumns = 'repeat(' + L.cols + ', auto)';
+    if (prefs.start > L.per) prefs.start = 1;
+    $('startBox').style.display = L.per < 2 ? 'none' : '';
+    for (var i = 1; i <= L.per; i++) (function (n) {
+      var b = el('button', n === prefs.start ? 'on' : n < prefs.start ? 'skip' : '', String(n)); b.type = 'button'; b.setAttribute('aria-label', n + '번 자리부터 인쇄');
+      b.addEventListener('click', function () { prefs.start = n; renderPreview(); }); g.appendChild(b);
+    })(i);
   }
 
   // ---------- 서식 화면 · 칸 목록 ----------
@@ -1436,7 +1515,7 @@
       FIELD_OPTS.forEach(function (o) { if (s.added && o[0] === 'keepText') return; var op = el('option', '', o[1]); op.value = o[0]; fsel.appendChild(op); });
       fsel.value = s.field;
       fsel.addEventListener('focus', function () { selectSlot(i, false); });
-      fsel.addEventListener('change', function () { each(function (g) { g.field = fsel.value; }); selSlot = i; saveSlots(t); renderEditor(); schedule(); });
+      fsel.addEventListener('change', function () { each(function (g) { g.field = fsel.value; }); selSlot = i; saveSlots(t); renderEditor(); showTplSide(); schedule(); });
       var fontSel = document.createElement('select'); fontSel.setAttribute('aria-label', no + '번 글꼴');
       var op0 = el('option', '', run.font + ' (서식)'); op0.value = ''; fontSel.appendChild(op0);
       installedFonts().forEach(function (f) { if (f === run.font) return; var op = el('option', '', f); op.value = f; fontSel.appendChild(op); });
@@ -1484,17 +1563,23 @@
     clearTimeout(timer); timer = 0;
     var t = currentTpl(), L = plan(t), picks = [];
     state.rows.forEach(function (r, i) { if (r.out && isBox(r)) picks.push({ r: r, no: i + 1 }); });
+    drawStart(L);
+    $('rowMeta').textContent = state.rows.some(isBox) ? '상자 ' + state.rows.filter(isBox).length + '개 · 인쇄 ' + picks.length + '개' : '';
     var skip = picks.length ? Math.min(prefs.start, L.per) - 1 : 0, total = picks.length + skip, pages = picks.length ? Math.ceil(total / L.per) : 0;
     $('pageStyle').textContent = '@page { size:A4 ' + L.o + '; margin:0; }';
     var area = $('pages'); area.textContent = '';
-    if (!picks.length) area.appendChild(el('div', 'empty', state.rows.some(isBox) ? '인쇄할 행을 체크하세요.' : '상자 목록을 입력하세요.'));
+    if (!picks.length) {
+      var none = !state.rows.some(isBox), em = el('div', 'empty', none ? '상자 목록을 적으면 여기에 라벨이 보입니다.' : '인쇄할 상자를 체크하세요.');
+      if (none) { var acts = el('div', 'actions'), b1 = el('button', 'btn btn-ghost', '샘플 넣어 보기'), b2 = el('button', 'btn btn-ghost', '엑셀 업로드'); b1.type = b2.type = 'button'; b1.addEventListener('click', sample); b2.addEventListener('click', function () { $('xlsxFile').click(); }); acts.append(b1, b2); em.appendChild(acts); }
+      area.appendChild(em);
+    }
     for (var pg = 0; pg < pages; pg++) {
       var sheet = el('div', 'sheet'); sheet.style.width = L.pw + 'mm'; sheet.style.height = L.ph + 'mm';
       for (var k = 0; k < L.per; k++) {
         var at = pg * L.per + k - skip, x = L.left + (k % L.cols) * (t.w + L.gx), y = L.top + Math.floor(k / L.cols) * (t.h + L.gy), lab;
         if (at >= picks.length) break;
         if (at < 0) { lab = el('div', 'label skip', (k + 1) + '번 칸 비움'); }
-        else { lab = el('div', 'label'); lab.appendChild(faceSvg(t, picks[at].r).svg); }
+        else { lab = el('div', 'label'); lab.title = picks[at].no + '번 상자 고치기'; lab.dataset.row = String(picks[at].no - 1); lab.appendChild(faceSvg(t, picks[at].r).svg); }
         lab.style.left = fmt(x) + 'mm'; lab.style.top = fmt(y) + 'mm'; lab.style.width = fmt(t.w) + 'mm'; lab.style.height = fmt(t.h) + 'mm';
         sheet.appendChild(lab);
       }
@@ -1502,28 +1587,35 @@
       area.appendChild(sheet);
     }
     $('pvMeta').textContent = 'A4 ' + (L.o === 'landscape' ? '가로' : '세로') + ' · 라벨 ' + picks.length + '개 · 쪽당 ' + L.per + '개 · ' + pages + '쪽';
-    $('sizeInfo').textContent = 'A4 한 장에 ' + L.per + '개(가로 ' + L.cols + ' × 세로 ' + L.rows + ')';
-    var msgs = [], blank = function (k) { return picks.filter(function (p) { return !clean(p.r[k]); }).map(function (p) { return p.no; }); };
+    var msgs = [], say = function (text, rows, bad, key) { msgs.push({ text: text, rows: rows || [], bad: !!bad, key: key }); }, blank = function (k) { return picks.filter(function (p) { return !clean(p.r[k]); }).map(function (p) { return p.no; }); };
     var uses = function (f) { return t.slots.some(function (s) { return s.field === f; }); };
-    [['box', '상자번호가'], ['keep', '보존기간이'], ['year', '생산연도가']].forEach(function (m) { var b = uses(m[0]) ? blank(m[0]) : []; if (b.length) msgs.push(m[1] + ' 비어 있는 행: ' + rowList(b)); });
+    [['box', '상자번호가'], ['keep', '보존기간이'], ['year', '생산연도가']].forEach(function (m) { var b = uses(m[0]) ? blank(m[0]) : []; rowEls.forEach(function (x, i) { x[m[0]].classList.toggle('todo', b.indexOf(i + 1) >= 0); }); if (b.length) say(m[1] + ' 비어 있습니다(그대로 인쇄할 수 있음):', b, false, m[0]); });
     var by = {}; picks.forEach(function (p) { var b = clean(p.r.box); if (b) (by[b] = by[b] || []).push(p.no); });
-    Object.keys(by).forEach(function (b) { if (by[b].length > 1) msgs.push('상자번호 "' + b + '"가 같은 행: ' + rowList(by[b])); });
+    Object.keys(by).forEach(function (b) { if (by[b].length > 1) say('상자번호 "' + b + '"가 같습니다:', by[b], false, 'box'); });
     if (t.kind === 'hwpx' && uses('line')) {
       var room = t.slots.filter(function (s) { return s.field === 'line'; }).length, over = picks.filter(function (p) { return linesOf(p.r.items).length > room; }).map(function (p) { return p.no; });
-      if (over.length) msgs.push('기록물 목록이 이 서식의 ' + room + '줄보다 많아 일부가 빠지는 행: ' + rowList(over));
+      if (over.length) say('기록물 목록이 이 서식의 ' + room + '줄보다 많아 일부가 빠집니다:', over, true, 'items');
     }
-    if (picks.length && !uses('items') && !uses('line') && picks.some(function (p) { return clean(p.r.items); })) msgs.push('이 서식에는 기록물 목록을 넣을 칸이 없습니다. 2. 서식에서 칸을 골라 주세요.');
-    if (!L.fits) msgs.push('이 서식(' + fmt1(t.w) + '×' + fmt1(t.h) + 'mm)은 A4 인쇄 영역보다 커서 잘립니다. 한글에서 서식 크기를 줄여 주세요.');
-    var mbox = $('msgs'); mbox.textContent = ''; msgs.forEach(function (m) { mbox.appendChild(el('li', '', m)); });
+    if (picks.length && !uses('items') && !uses('line') && picks.some(function (p) { return clean(p.r.items); })) say('이 서식에는 기록물 목록을 넣을 칸이 없습니다. 1. 서식 고르기의 [서식 세부 조정]에서 칸을 골라 주세요.', null, true);
+    if (!L.fits) say('이 서식(' + fmt1(t.w) + '×' + fmt1(t.h) + 'mm)은 A4 인쇄 영역보다 커서 잘립니다. 한글에서 서식 크기를 줄여 주세요.', null, true);
+    var mbox = $('msgs'); mbox.textContent = ''; mbox.classList.toggle('soft', !msgs.some(function (m) { return m.bad; }));
+    msgs.forEach(function (m) {
+      var li = el('li', '', m.text + ' ');
+      m.rows.slice(0, 12).forEach(function (n) { var b = el('button', '', n + '번'); b.type = 'button'; b.title = n + '번 상자로 이동'; b.addEventListener('click', function () { goRow(n - 1, m.key); }); li.append(b, ' '); });
+      if (m.rows.length > 12) li.append('외 ' + (m.rows.length - 12) + '개');
+      mbox.appendChild(li);
+    });
     $('print1').disabled = $('print2').disabled = !picks.length;
     fitZoom();
     saveDraft();
   }
   var zoomMode = 'fit';
-  function fitZoom() {
-    var z = 1, first = $('pages').querySelector('.sheet');
-    if (zoomMode === 'fit' && first) z = Math.max(0.2, Math.min(1, ($('stage').clientWidth - 40) / first.offsetWidth));
-    $('pages').style.setProperty('--zoom', String(z));
+  function fitZoom() {   // 화면 맞춤: 쪽이 여럿이면 두 쪽씩 나란히(글자를 읽을 수 있는 너비일 때만)
+    var z = 1, box = $('pages'), n = box.querySelectorAll('.sheet').length, first = box.querySelector('.sheet'), avail = $('stage').clientWidth - 40;
+    var two = zoomMode === 'fit' && n > 1 && avail >= 1000 && first.offsetWidth < first.offsetHeight;
+    box.classList.toggle('two', two);
+    if (zoomMode === 'fit' && first) z = Math.max(0.2, Math.min(1, avail / (two ? first.offsetWidth * 2 + 31 : first.offsetWidth)));
+    box.style.setProperty('--zoom', String(z));
   }
   // PDF로 저장할 때 파일 이름은 문서 제목을 따른다. 앱 안에서는 앱 화면(JB업무ON)의 제목이 쓰이므로 잠깐 함께 바꾼다.
   function withTitle(name, run) {
@@ -1595,15 +1687,12 @@
   }
 
   function init() {
-    fillSelect('bullet', BULLETS); fillSelect('bulkKeep', [['', '']].concat(KEEPS.map(function (k) { return [k, k]; })));
+    fillSelect('bullet', BULLETS); fillSelect('bulkKeep', [['', '고르기']].concat(KEEPS.map(function (k) { return [k, k]; })));
     $('org').addEventListener('input', function () { state.org = this.value; schedule(); scheduleEditor(); });
-    $('tplList').addEventListener('change', function () { state.tpl = this.value; selSlot = -1; showTplSide(); renderEditor(); schedule(); });
     $('bullet').addEventListener('change', function () { prefs.bullet = this.value; savePrefs(); scheduleEditor(); schedule(); });
-    $('start').addEventListener('change', function () { prefs.start = parseInt(this.value, 10) || 1; schedule(); });
     $('mark').addEventListener('change', function () { prefs.mark = this.checked; savePrefs(); scheduleEditor(); schedule(); });
-    $('tplImport').addEventListener('click', function () { $('tplFile').click(); });
+    $('tplEdit').addEventListener('toggle', function () { if (this.open) fitEditor(); });
     $('tplFile').addEventListener('change', function () { importTpl(this.files[0]); this.value = ''; });
-    $('tplDelete').addEventListener('click', deleteTpl);
     $('autoNo').addEventListener('click', autoNumber);
     $('checkAll').addEventListener('change', function () { var on = this.checked; state.rows.forEach(function (r) { r.out = on; }); buildTable(); schedule(); });
     $('addRow').addEventListener('click', addRow);
@@ -1612,9 +1701,15 @@
     $('xlsxDown').addEventListener('click', downloadXlsx);
     $('xlsxUp').addEventListener('click', function () { $('xlsxFile').click(); });
     $('xlsxFile').addEventListener('change', function () { uploadXlsx(this.files[0]); this.value = ''; });
-    document.querySelectorAll('[data-bulk]').forEach(function (b) { b.addEventListener('click', function () { bulk(b.dataset.bulk); }); });
-    [['bulkYear', 'year'], ['bulkDept', 'dept']].forEach(function (p) {
-      $(p[0]).addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); bulk(p[1]); } });
+    $('bulkGo').addEventListener('click', bulk);
+    ['bulkYear', 'bulkDept'].forEach(function (id) { $(id).addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); bulk(); } }); });
+    $('pages').addEventListener('click', function (ev) { var lab = ev.target.closest('.label[data-row]'); if (lab) goRow(parseInt(lab.dataset.row, 10)); });
+    // 파일 끌어다 놓기: 엑셀은 상자 목록, 한글은 서식
+    var hasFile = function (ev) { var ty = ev.dataTransfer && ev.dataTransfer.types; return !!ty && (!ty.length || Array.prototype.indexOf.call(ty, 'Files') >= 0); }, dropTimer = 0;
+    document.addEventListener('dragover', function (ev) { if (!hasFile(ev)) return; ev.preventDefault(); $('drop').classList.add('show'); clearTimeout(dropTimer); dropTimer = setTimeout(function () { $('drop').classList.remove('show'); }, 400); });
+    document.addEventListener('drop', function (ev) {
+      if (!hasFile(ev)) return; ev.preventDefault(); clearTimeout(dropTimer); $('drop').classList.remove('show');
+      Array.prototype.slice.call(ev.dataTransfer.files).forEach(function (f) { if (/\.hwpx?$/i.test(f.name)) importTpl(f); else uploadXlsx(f); });
     });
     $('rows').addEventListener('paste', onPaste);
     $('print1').addEventListener('click', print);
@@ -1658,16 +1753,14 @@
 (function () {
   'use strict';
   var STEPS = [
-    ["rows-actions", "상자 목록 버튼", "행 추가, 샘플, 엑셀 양식 다운로드·업로드, 전체 지우기\n쓰던 엑셀 라벨 목록도 머리글(상자번호·업무명 등)이 있으면 그대로 업로드\n잘못 지웠으면 Ctrl+Z로 되돌리기"],
-    ["bars", "한꺼번에 넣기", "보존기간·생산연도·관리부서가 같으면 ‘적용’으로 모든 행에 넣기\n상자번호: 빈칸에 보존기간-생산연도-일련번호로 자동 매기기"],
-    ["rows", "상자 목록 입력", "한 줄에 한 상자씩, 기록물 목록은 한 줄에 하나씩 입력\n엑셀·한셀 표를 그대로 붙여 넣기 가능"],
-    ["jobs", "저장한 작업", "펼쳐서 ‘현재 작업 저장’(Ctrl+S)\n다음에 불러와 이어서 쓰기"],
-    ["tpl-import", "우리 학교 서식 불러오기", "학교에서 쓰던 라벨 한글 파일(hwpx) 불러오기\n불러온 서식은 다음에도 목록에 남음"],
-    ["tpl-side", "서식 고르기", "도교육청 서식, 기록물 목록 칸이 있는 서식, 불러온 학교 서식 중 선택\n시작 칸: 쓰다 남은 라벨지에 이어서 인쇄할 때"],
-    ["tpl-editor", "서식 화면", "칸을 누르면 그 칸에 넣을 항목 선택"],
-    ["tpl-fields", "칸마다 넣을 항목", "칸마다 넣을 항목과 글꼴·크기 지정\n긴 글자는 자동으로 줄어듦"],
-    ["pv-actions", "인쇄 / PDF 저장", "인쇄 또는 PDF로 저장\n인쇄 창 배율은 기본값(100%) 유지"],
-    ["pv-stage", "미리보기", "실제 인쇄 모양"]
+    ["tpl-cards", "서식 고르기", "도교육청 서식, 기록물 목록 칸 서식 중 쓸 라벨 누르기\n학교에서 쓰던 라벨 한글 파일(hwpx)은 ‘우리 학교 서식 추가’로 넣기\n추가한 서식은 다음에도 남음"],
+    ["tpl-edit", "서식 세부 조정", "펼쳐서 칸에 넣을 항목, 글꼴, 글자 크기 변경\n바꿀 것이 없으면 열지 않아도 됨"],
+    ["rows-actions", "상자 목록 버튼", "쓰던 엑셀 라벨 목록 업로드(상자번호·업무명 등 머리글이 있는 파일)\n빈 양식이 필요하면 ‘양식 다운로드’\n잘못 지웠으면 Ctrl+Z로 되돌리기"],
+    ["bars", "한꺼번에 넣기", "보존기간·생산연도·관리부서를 모든 상자에 한 번에 넣기\n상자번호가 빈 상자는 보존기간-생산연도-일련번호로 자동 매기기"],
+    ["rows", "상자 목록 입력", "한 줄에 한 상자씩, 기록물 목록은 한 줄에 하나씩 입력\n엑셀·한셀 표를 그대로 붙여 넣기 가능\n‘상자 추가’를 누르면 상자번호가 이어짐"],
+    ["jobs", "저장한 작업", "입력한 내용은 자동으로 남음\n여러 목록을 따로 보관할 때 ‘현재 작업 저장’(Ctrl+S)"],
+    ["pv-actions", "인쇄 / PDF 저장", "첫 라벨 자리: 쓰다 남은 라벨지에 이어서 인쇄할 때 시작할 칸 누르기\n인쇄 창 배율은 기본값(100%) 유지"],
+    ["pv-stage", "미리보기", "실제 인쇄 모양\n라벨을 누르면 그 상자를 입력하는 줄로 이동"]
   ];
   var ICON = {
     left: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>', right: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
