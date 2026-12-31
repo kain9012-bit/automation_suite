@@ -189,7 +189,7 @@
     .label.skip{display:flex;align-items:center;justify-content:center;border:0.3mm dashed #cbd5e1;color:#9ca3af;font-size:4mm;}
 
     /* 서식 고르기: 라벨 그림을 보고 누른다 */
-    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;}
     .card{position:relative;display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;align-items:center;min-height:150px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;color:var(--ink);text-align:left;cursor:pointer;}
     .card:hover{border-color:#8ab4f8;background:var(--head-bg);}
     .card:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
@@ -840,14 +840,14 @@
       add(box(0, y, W, 7.4, [0, 0, 0, 0], [para('RIGHT', 100, textRun('전북특별자치도교육청', G, 12, true))], { pad: [1, 0.5, 0.5, 0.5] }), ['org']);
       t = { w: W, h: y + 7.4, gx: 7, gy: 4.9, bands: OFFICE_BANDS };
     } else {
-      var D = '돋움', A = 90, Q = 30, h1 = 44.1 * PT, listH = 8 * 21 * PT, O = 0.5, I = 0.18, yy = 0;
+      var A = 90, Q = 30, h1 = 44.1 * PT, listH = 8 * 21 * PT, O = 0.5, I = 0.18, yy = 0;
       [['상자번호', '5년-2025-001', 'box', 13], ['생산년도', '2025년', 'year', 11], ['생산기관', '행정실', 'dept', 11], ['보존기간', '5년', 'keep', 11], ['업무명', '학교회계 지출', 'work', 11]].forEach(function (r, i) {
         var top = i ? I : O;
-        add(box(0, yy, Q, h1, [O, I, top, I], [para('CENTER', 100, textRun(r[0], D, 14, true))], { pad: [0.8, 0.8, 0.5, 0.5] }));
+        add(box(0, yy, Q, h1, [O, I, top, I], [para('CENTER', 100, textRun(r[0], G, 14, true))], { pad: [0.8, 0.8, 0.5, 0.5] }));
         add(box(Q, yy, A - Q, h1, [I, O, top, I], [para('LEFT', 120, textRun(r[1], G, r[3], true))]), [r[2]]);
         yy += h1;
       });
-      add(box(0, yy, Q, listH, [O, I, I, O], [para('CENTER', 100, textRun('기록물목록', D, 14, true))], { pad: [0.8, 0.8, 0.5, 0.5] }));
+      add(box(0, yy, Q, listH, [O, I, I, O], [para('CENTER', 100, textRun('기록물목록', G, 14, true))], { pad: [0.8, 0.8, 0.5, 0.5] }));
       add(box(Q, yy, A - Q, listH, [I, O, I, O], [para('LEFT', 150, textRun('지출증빙서(3월)', G, 10, true))], { pad: [1.8, 1.8, 2, 1.5], va: 'TOP' }), ['items']);
       t = { w: A, h: yy + listH, gx: 5.6, gy: 3.5 };
     }
@@ -1411,6 +1411,7 @@
     if (state.tpl === t.id) state.tpl = 'b-office';
     selSlot = -1; renderTplList(); showTplSide(); renderEditor(); schedule(); toast('삭제했습니다.');
   }
+  var cardTimer = 0;   // 기관명을 바꾸면 서식 그림도 따라 바꾼다
   function pickTpl(id) { state.tpl = id; selSlot = -1; renderTplList(); showTplSide(); renderEditor(); schedule(); }
   function renderTplList() {
     if (!imported.some(function (t) { return t.id === state.tpl; }) && !BUILTINS.some(function (b) { return b[0] === state.tpl; })) state.tpl = 'b-office';
@@ -1717,7 +1718,7 @@
 
   function init() {
     fillSelect('bullet', BULLETS); fillSelect('bulkKeep', [['', '고르기']].concat(KEEPS.map(function (k) { return [k, k]; })));
-    $('org').addEventListener('input', function () { state.org = this.value; schedule(); scheduleEditor(); });
+    $('org').addEventListener('input', function () { state.org = this.value; schedule(); scheduleEditor(); clearTimeout(cardTimer); cardTimer = setTimeout(renderTplList, 300); });
     $('bullet').addEventListener('change', function () { prefs.bullet = this.value; savePrefs(); scheduleEditor(); schedule(); });
     $('mark').addEventListener('change', function () { prefs.mark = this.checked; savePrefs(); scheduleEditor(); schedule(); });
     if ($('usageGuideBtn')) $('usageGuideBtn').addEventListener('click', function () { setFold(false); });
