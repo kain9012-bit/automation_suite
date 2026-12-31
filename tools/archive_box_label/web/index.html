@@ -756,14 +756,13 @@
 
   // ---------- 기본 서식 ----------
   // b-office: 전북교육청 「학교기록관리 매뉴얼」 각종서식의 라벨서식(칸 크기·색을 원본 hwp 에서 잼, 기관명은 지금 이름)
-  // b-list:   기록물 목록 칸이 따로 있는 9cm × 13.7cm 라벨(가로 3+6cm, 위 5줄 1.56cm, 목록 8줄)
+  // b-list:   기록물 목록 칸이 따로 있는 9cm × 13.7cm 라벨(가로 3+6cm, 위 5줄 1.56cm, 목록 5.93cm 한 칸)
   var BUILTINS = [['b-office', '도교육청 서식 (색상띠)'], ['b-list', '기록물 목록 칸 서식']];
-  var LIST_LINES = 8;
   function line(w) { return w ? { type: 'SOLID', w: w, color: '#000000' } : { type: 'NONE', w: 0, color: '#000000' }; }
   function textRun(t, font, size, bold) { return { t: t, lead: '', core: t, trail: '', font: font, size: size, color: '#000000', bold: !!bold, italic: false, ratio: 100, sp: 0, ul: false }; }
   function para(align, ls, run) { return { align: align, ml: 0, mr: 0, ls: { type: 'PERCENT', val: ls }, runs: [run], base: run }; }
   function box(x, y, w, h, b, paras, more) { return Object.assign({ x: x, y: y, w: w, h: h, pad: [1.8, 1.8, 0.5, 0.5], va: 'CENTER', fill: null, grad: null, img: null, b: { l: line(b[0]), r: line(b[1]), t: line(b[2]), b: line(b[3]) }, paras: paras }, more || {}); }
-  function builtin(id, lines) {
+  function builtin(id) {
     var G = '맑은 고딕', cells = [], fields = [], add = function (c, f) { cells.push(c); fields.push(f || []); }, t;
     if (id === 'b-office') {
       var W = 93.5, K = 22.6, L = 0.15, all4 = [L, L, L, L], y = 11.9;
@@ -779,7 +778,7 @@
       add(box(0, y, W, 7.4, [0, 0, 0, 0], [para('RIGHT', 100, textRun('전북특별자치도교육청', G, 12, true))], { pad: [1, 0.5, 0.5, 0.5] }), ['org']);
       t = { w: W, h: y + 7.4, gx: 7, gy: 4.9, bands: OFFICE_BANDS };
     } else {
-      var D = '돋움', A = 90, Q = 30, h1 = 44.1 * PT, listH = LIST_LINES * 21 * PT, n = Math.max(LIST_LINES, lines || 0), h2 = listH / n, O = 0.5, I = 0.18, yy = 0;
+      var D = '돋움', A = 90, Q = 30, h1 = 44.1 * PT, listH = 8 * 21 * PT, O = 0.5, I = 0.18, yy = 0;
       [['상자번호', '5년-2025-001', 'box', 13], ['생산년도', '2025년', 'year', 11], ['생산기관', '행정실', 'dept', 11], ['보존기간', '5년', 'keep', 11], ['업무명', '학교회계 지출', 'work', 11]].forEach(function (r, i) {
         var top = i ? I : O;
         add(box(0, yy, Q, h1, [O, I, top, I], [para('CENTER', 100, textRun(r[0], D, 14, true))], { pad: [0.8, 0.8, 0.5, 0.5] }));
@@ -787,18 +786,17 @@
         yy += h1;
       });
       add(box(0, yy, Q, listH, [O, I, I, O], [para('CENTER', 100, textRun('기록물목록', D, 14, true))], { pad: [0.8, 0.8, 0.5, 0.5] }));
-      for (var i = 0; i < n; i++) add(box(Q, yy + i * h2, A - Q, h2, [I, O, I, i === n - 1 ? O : I], [para('LEFT', 100, textRun((i + 1) + '. 지출증빙서(' + (i + 3) + '월)', G, 10, true))], { pad: [1.8, 1.8, 0.2, 0.2] }), ['line']);
+      add(box(Q, yy, A - Q, listH, [I, O, I, O], [para('LEFT', 150, textRun('지출증빙서(3월)', G, 10, true))], { pad: [1.8, 1.8, 2, 1.5], va: 'TOP' }), ['items']);
       t = { w: A, h: yy + listH, gx: 5.6, gy: 3.5 };
     }
     t.id = id; t.kind = 'builtin'; t.cells = cells;
     t.name = BUILTINS.filter(function (b) { return b[0] === id; })[0][1];
     t.slots = [];
-    var saved = (prefs.builtin && prefs.builtin[id]) || {}, lineKey = null;
+    var saved = (prefs.builtin && prefs.builtin[id]) || {};
     cells.forEach(function (c, ci) {
       textSlots(t, ci).forEach(function (s, k) {
         s.field = s.field0 = fields[ci][k] || 'keepText';
-        if (s.field0 === 'line' && !lineKey) lineKey = s.key;
-        var o = saved[s.key] || (s.field0 === 'line' ? saved[lineKey] : null);   // 목록 줄이 8줄보다 많아져도 첫 줄에서 고른 글꼴·크기를 쓴다
+        var o = saved[s.key];
         if (o) { if (FIELD_OPTS.some(function (f) { return f[0] === o.field; })) s.field = o.field; if (isFinite(o.size) && o.size > 0) s.size = o.size; if (isStr(o.font)) s.font = o.font; }
         t.slots.push(s);
       });
@@ -808,11 +806,11 @@
 
   // ---------- 서식 목록 ----------
   var imported = [];   // 불러온 한글 서식
-  function currentTpl(row) {   // row 를 주면 그 상자의 목록 수에 맞춘 서식(기록물 목록 칸이 8줄보다 많이 필요할 때)
+  function currentTpl() {
     var t = imported.filter(function (x) { return x.id === state.tpl; })[0];
     if (t) return t;
     var id = BUILTINS.some(function (x) { return x[0] === state.tpl; }) ? state.tpl : 'b-office';
-    return builtin(id, row ? linesOf(row.items).length : 0);
+    return builtin(id);
   }
 
   // ---------- IndexedDB ----------
@@ -959,11 +957,17 @@
       });
       return lines;
     };
-    var gapAfter = function (L, k) { var h = (L.asc + L.desc) * k, ls = L.p.ls; if (ls.type === 'FIXED' || ls.type === 'AT_LEAST') return Math.max(0, ls.val * HU - h); if (ls.type === 'BETWEEN_LINES') return ls.val * HU; return h * Math.max(0, ls.val - 100) / 100; };
+    var tight = 1;   // 줄 사이 여백에 거는 배율
+    var gapAfter = function (L, k) { var h = (L.asc + L.desc) * k, ls = L.p.ls; if (ls.type === 'FIXED' || ls.type === 'AT_LEAST') return Math.max(0, ls.val * HU - h); if (ls.type === 'BETWEEN_LINES') return ls.val * HU; return h * Math.max(0, ls.val - 100) / 100 * tight; };
     var heightOf = function (lines, kAll) { return lines.reduce(function (s, L, i) { var k = L.k * kAll; return s + (L.asc + L.desc) * k + (i < lines.length - 1 ? gapAfter(L, k) : 0); }, 0); };
-    // 칸 높이를 넘으면 글자를 조금씩 줄이면서 줄도 다시 나눈다
+    // 칸 높이를 넘으면 줄 사이를 먼저 좁히고, 그래도 넘으면 글자를 조금씩 줄이면서 줄도 다시 나눈다
     var sc = 1, lines = build(1), H0 = heightOf(lines, 1);
-    while (H0 > ih + 0.01 && sc > 0.36) { sc -= 0.04; lines = build(sc); H0 = heightOf(lines, 1); }
+    if (H0 > ih + 0.01) {
+      tight = 0.25; H0 = heightOf(lines, 1);
+      while (H0 > ih + 0.01 && sc > 0.36) { sc -= 0.04; lines = build(sc); H0 = heightOf(lines, 1); }
+      while (tight < 1) { tight += 0.05; if (heightOf(lines, 1) > ih + 0.01) { tight -= 0.05; break; } }   // 남는 만큼 줄 사이를 다시 넓힌다
+      H0 = heightOf(lines, 1);
+    }
     var kAll = H0 > ih ? ih / H0 : 1;
     var total = heightOf(lines, kAll), y = iy + (cell.va === 'TOP' ? 0 : cell.va === 'BOTTOM' ? ih - total : (ih - total) / 2);
     var out = [];
@@ -1243,7 +1247,7 @@
   function downloadXlsx() {
     if (!xlsxReady()) return;
     var rows = state.rows.filter(isBox); if (!rows.length) rows = SAMPLE.slice(0, 1);
-    var n = Math.max(LIST_LINES, Math.max.apply(null, rows.map(function (r) { return linesOf(r.items).length; }))), head = ['상자번호', '보존기간', '생산연도', '관리부서', '업무명'];
+    var n = Math.max(8, Math.max.apply(null, rows.map(function (r) { return linesOf(r.items).length; }))), head = ['상자번호', '보존기간', '생산연도', '관리부서', '업무명'];
     for (var i = 1; i <= n; i++) head.push('기록물목록 ' + i);
     var ws = XLSX.utils.aoa_to_sheet([head].concat(rows.map(function (r) { return [r.box, r.keep, r.year, r.dept, r.work].concat(linesOf(r.items)); })));
     ws['!cols'] = head.map(function (h, k) { return { wch: [18, 10, 11, 14, 28][k] || 26 }; });
@@ -1364,7 +1368,7 @@
   }
   function drawFace() {
     clearTimeout(editorTimer);
-    var row = editorRow(), t = currentTpl(row), ed = $('editor'); ed.textContent = '';
+    var row = editorRow(), t = currentTpl(), ed = $('editor'); ed.textContent = '';
     ed.style.width = fmt(t.w) + 'mm'; ed.style.height = fmt(t.h) + 'mm';
     var res = faceSvg(t, row, { sample: true }), list = listed(t);
     ed.appendChild(res.svg);
@@ -1490,7 +1494,7 @@
         var at = pg * L.per + k - skip, x = L.left + (k % L.cols) * (t.w + L.gx), y = L.top + Math.floor(k / L.cols) * (t.h + L.gy), lab;
         if (at >= picks.length) break;
         if (at < 0) { lab = el('div', 'label skip', (k + 1) + '번 칸 비움'); }
-        else { lab = el('div', 'label'); lab.appendChild(faceSvg(currentTpl(picks[at].r), picks[at].r).svg); }
+        else { lab = el('div', 'label'); lab.appendChild(faceSvg(t, picks[at].r).svg); }
         lab.style.left = fmt(x) + 'mm'; lab.style.top = fmt(y) + 'mm'; lab.style.width = fmt(t.w) + 'mm'; lab.style.height = fmt(t.h) + 'mm';
         sheet.appendChild(lab);
       }
