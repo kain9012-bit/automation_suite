@@ -22,6 +22,21 @@ export type ReleaseNote = {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "1.6.6",
+    added: [
+      {
+        tool: "보존상자 라벨(업무 자동화 탭)",
+        items: [
+          "기록물 보존상자에 붙일 라벨을 A4에 여러 장씩 놓아 실제 크기로 인쇄하거나 PDF로 저장",
+          "도교육청 서식(보존기간별 색상띠)과 기록물 목록 칸 서식 중 선택",
+          "학교에서 쓰던 라벨 한글 파일(hwpx)을 불러와 서식으로 추가",
+          "쓰던 엑셀 라벨 목록 업로드, 표 붙여넣기, 상자번호 자동 매기기",
+        ],
+      },
+    ],
+    changed: [],
+  },
+  {
     version: "1.6.5",
     added: [],
     changed: [

@@ -1,0 +1,13 @@
+{
+  "id": "archive_box_label",
+  "name": "보존상자 라벨",
+  "top_tab": "업무 자동화",
+  "type": "html",
+  "entry": "web/index.html",
+  "icon": "",
+  "description": "기록물 보존상자에 붙일 라벨을 인쇄하거나 PDF로 저장합니다.",
+  "order": 41,
+  "enabled": true,
+  "version": "1.0.0",
+  "keywords": ["보존상자", "라벨", "기록물", "보존기간", "상자번호", "기록관리", "이관", "문서고", "색상띠", "박스", "hwpx", "인쇄"]
+}

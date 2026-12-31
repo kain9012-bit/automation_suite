@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArrowRightLeft,
   Award,
   BadgeCheck,
@@ -118,6 +119,7 @@ export const TOOL_ICONS: Record<string, LucideIcon> = {
   gyeodetong_group_register: Users,
   k_edufine_group_register: Users,
   evidence_spine_label: Library,
+  archive_box_label: Archive,
   meeting_nameplate: IdCard,
   event_signboard: Presentation,
   // 간단 도구
